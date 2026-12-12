@@ -1,2 +1,2 @@
-# TradePit
+# tradepit
 株式トレーダーの雑談配信用システム
