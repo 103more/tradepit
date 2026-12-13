@@ -6,6 +6,18 @@ TradePit is a chat streaming companion for stock traders. Public code stays
 loosely coupled so market-data feeds, OBS, and chat platforms can be swapped
 without embedding proprietary logic.
 
+## Architecture style
+
+TradePit uses **contract-first Ports & Adapters**:
+
+- `schemas/` holds cross-service contracts
+- `core/` holds pure domain models
+- `api/` is the inbound port
+- `integrations/` holds outbound vendor adapters
+- `tradepit-*` Docker services are process boundaries
+
+New features must follow [`feature-template.md`](feature-template.md).
+
 ## Services
 
 ```text

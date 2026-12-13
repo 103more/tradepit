@@ -11,3 +11,4 @@ alwaysApply: true
 - Keep external integrations (such as market-data feeds, OBS, or chat platforms) loosely coupled via documented JSON schemas, WebSockets, or environment variables.
 - Whenever adding a new environment variable, add an empty placeholder to `.env.example` and document it in `README.md`.
 - Use clear Python 3.12+ type hints and concise docstrings. Never copy proprietary logic from private repositories into this codebase.
+- Architecture is contract-first Ports & Adapters (`schemas` → `core` → `api` / `integrations`). Follow `.cursor/rules/tradepit-feature.mdc` and `docs/specs/feature-template.md` when adding features.

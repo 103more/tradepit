@@ -44,3 +44,5 @@ docker compose up --build
 
 - Service contracts live in [`schemas/`](schemas/)
 - Design notes for upcoming work live in [`docs/specs/`](docs/specs/)
+- Start every feature from [`docs/specs/feature-template.md`](docs/specs/feature-template.md)
+- Feature workflow rules: [`.cursor/rules/tradepit-feature.mdc`](.cursor/rules/tradepit-feature.mdc)

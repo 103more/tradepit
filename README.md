@@ -8,6 +8,7 @@ Python パッケージは `src/tradepit/`、プロセス境界は Docker サー�
 - 行動規範: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 - セキュリティ: [SECURITY.md](SECURITY.md)
 - 仕様メモ: [docs/specs/](docs/specs/)
+- 機能追加ひな型: [docs/specs/feature-template.md](docs/specs/feature-template.md)
 
 ## 構成
 
