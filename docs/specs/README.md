@@ -11,6 +11,11 @@ honor belong in [`schemas/`](../../schemas/).
 |---|---|---|
 | [architecture-overview.md](architecture-overview.md) | draft | Service boundaries and message flow |
 | [feature-template.md](feature-template.md) | template | Checklist for every new feature |
+| [http-errors.md](http-errors.md) | accepted | Standard API error JSON |
+| [logging.md](logging.md) | accepted | `TRADEPIT_LOG_LEVEL` + logger names |
+| [obs-command-queue.md](obs-command-queue.md) | accepted | Poll + ack semantics |
+| [discord-chat.md](discord-chat.md) | planned | Discord → `chat.event` |
+| [youtube-chat.md](youtube-chat.md) | planned | YouTube → `chat.event` |
 | [github-repo-settings.md](github-repo-settings.md) | checklist | Description / topics / branch protection |
 
 ## Conventions

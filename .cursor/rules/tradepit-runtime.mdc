@@ -1,0 +1,33 @@
+---
+description: Async, logging, HTTP errors, and OBS queue semantics for TradePit
+globs: ["**/*"]
+alwaysApply: true
+---
+
+# TradePit Runtime Conventions
+
+## Async vs sync
+
+- `core/` is sync-only pure validation (no `async`, no I/O beyond reading declared content files)
+- `api/` stays sync stdlib HTTP unless a dedicated migration spec exists
+- Workers (`chat`, `obs`) may use `asyncio` inside `integrations/`; process entry remains `run() -> None`
+- Never leak vendor async types into `schemas/` or `core/`
+
+## Logging
+
+- Call `tradepit.logging_config.configure_logging(settings.log_level)` at each process start
+- Use `logging.getLogger("tradepit.<area>")`; do not use `print` for operational output
+- Never log secrets (tokens, passwords, API keys)
+
+## HTTP errors
+
+- Error bodies match `schemas/http_error.schema.json`: `{"error": string, "detail"?: string}`
+- Build via `tradepit.core.http_error.http_error(...)`
+- Routes stay under `/v1/...`; bump major path only with a written migration note
+
+## OBS command queue
+
+1. Producer enqueues `obs.command` (unique `id`)
+2. Consumer `GET /v1/obs/commands`
+3. After successful apply, consumer `POST /v1/obs/commands/ack` with those `ids`
+4. Acked ids are removed from the API buffer; re-delivery after crash is allowed until ack

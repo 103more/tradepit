@@ -25,7 +25,7 @@ docker-compose.yml
 |---|---|
 | `tradepit-api` | HTTP ゲートウェイ（health / chat / disclaimer / OBS コマンド） |
 | `tradepit-chat` | チャット連携（現在は `dummy`。将来 Discord / YouTube） |
-| `tradepit-obs` | OBS コマンド消費（現状はポーリング＋ログ） |
+| `tradepit-obs` | OBS コマンド消費（ポーリング → WebSocket 適用 → ack） |
 
 ## 環境変数
 
@@ -56,6 +56,8 @@ docker-compose.yml
 - [`schemas/chat_event.schema.json`](schemas/chat_event.schema.json) — `tradepit-chat` → `tradepit-api`
 - [`schemas/disclaimer_request.schema.json`](schemas/disclaimer_request.schema.json) — disclaimer show リクエスト
 - [`schemas/obs_command.schema.json`](schemas/obs_command.schema.json) — `tradepit-api` → `tradepit-obs`
+- [`schemas/obs_command_ack.schema.json`](schemas/obs_command_ack.schema.json) — `tradepit-obs` → ack
+- [`schemas/http_error.schema.json`](schemas/http_error.schema.json) — API エラー JSON
 
 ## ローカル起動
 
@@ -86,6 +88,10 @@ curl -X POST http://127.0.0.1:8080/v1/disclaimer/hide \
   -H "Content-Type: application/json" \
   -d "{}"
 curl http://127.0.0.1:8080/v1/obs/commands
+# 適用後（tradepit-obs が自動 ack）。手動確認例:
+curl -X POST http://127.0.0.1:8080/v1/obs/commands/ack \
+  -H "Content-Type: application/json" \
+  -d "{\"ids\":[\"<command-id>\"]}"
 ```
 
 `occasion` は `stream_start` / `stream_end` / `lunch_break` です。

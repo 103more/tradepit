@@ -38,7 +38,9 @@ Add `src/tradepit/core/<name>.py`:
 Only when talking to OBS, Discord, YouTube, etc.:
 
 - Put vendor code under `src/tradepit/integrations/<vendor>/`
+- Chat sources also register through `integrations/chat/` (`ChatSource` Protocol)
 - Map core contracts to vendor APIs here
+- Follow `.cursor/rules/tradepit-adapters.mdc` and `tradepit-deps.mdc`
 
 ## 6. Config
 

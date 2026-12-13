@@ -46,3 +46,6 @@ docker compose up --build
 - Design notes for upcoming work live in [`docs/specs/`](docs/specs/)
 - Start every feature from [`docs/specs/feature-template.md`](docs/specs/feature-template.md)
 - Feature workflow rules: [`.cursor/rules/tradepit-feature.mdc`](.cursor/rules/tradepit-feature.mdc)
+- Runtime / adapters / deps: `tradepit-runtime.mdc`, `tradepit-adapters.mdc`, `tradepit-deps.mdc`
+- Prefer `logging` over `print`; wire via `TRADEPIT_LOG_LEVEL`
+- Vendor SDKs only under `src/tradepit/integrations/<vendor>/`

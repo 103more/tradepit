@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import time
 import urllib.error
 import urllib.request
@@ -16,6 +17,9 @@ from tradepit.integrations.obs.client import (
     connect_obs_client,
     parse_obs_ws_url,
 )
+from tradepit.logging_config import configure_logging
+
+logger = logging.getLogger("tradepit.obs")
 
 
 def _fetch_commands(api_url: str) -> list[dict[str, object]]:
@@ -31,9 +35,24 @@ def _fetch_commands(api_url: str) -> list[dict[str, object]]:
     return [item for item in commands if isinstance(item, dict)]
 
 
+def _ack_commands(api_url: str, ids: list[str]) -> None:
+    if not ids:
+        return
+    data = json.dumps({"ids": ids}).encode("utf-8")
+    request = urllib.request.Request(
+        f"{api_url}/v1/obs/commands/ack",
+        data=data,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=10) as response:
+        response.read()
+
+
 def run() -> None:
     """Poll API for OBS commands and apply them over OBS WebSocket."""
     settings = load_settings()
+    configure_logging(settings.log_level)
     host, port = parse_obs_ws_url(settings.obs_ws_url)
     config = ObsConnectionConfig(
         host=host,
@@ -41,48 +60,61 @@ def run() -> None:
         password=settings.obs_ws_password,
         scene=settings.obs_scene,
     )
-    print(
-        f"tradepit-obs connecting to ws://{host}:{port} "
-        f"(password set={bool(settings.obs_ws_password)}, "
-        f"scene={settings.obs_scene or 'current'})"
+    logger.info(
+        "connecting to ws://%s:%s (password set=%s, scene=%s)",
+        host,
+        port,
+        bool(settings.obs_ws_password),
+        settings.obs_scene or "current",
     )
 
     client = None
-    seen: set[str] = set()
     try:
         while True:
             if client is None:
                 try:
                     client = connect_obs_client(config)
-                    print("tradepit-obs connected to OBS WebSocket")
+                    logger.info("connected to OBS WebSocket")
                 except ObsClientError as exc:
-                    print(f"obs connect failed: {exc}")
+                    logger.warning("obs connect failed: %s", exc)
                     time.sleep(max(settings.chat_interval_sec, 1.0))
                     continue
 
             try:
                 commands = _fetch_commands(settings.api_url)
+                applied_ids: list[str] = []
                 for raw in commands:
                     try:
                         command = obs_command_from_dict(raw)
                     except ObsCommandError as exc:
-                        print(f"skip invalid obs.command: {exc}")
-                        continue
-                    if command.id in seen:
+                        logger.warning("skip invalid obs.command: %s", exc)
                         continue
                     try:
                         apply_obs_command(client, command, scene_name=config.scene)
                     except ObsClientError as exc:
-                        print(f"obs apply failed id={command.id}: {exc}")
+                        logger.error("obs apply failed id=%s: %s", command.id, exc)
+                        if applied_ids:
+                            try:
+                                _ack_commands(settings.api_url, applied_ids)
+                            except urllib.error.URLError as ack_exc:
+                                logger.warning("obs ack failed: %s", ack_exc)
                         client = None
                         break
-                    seen.add(command.id)
-                    print(
-                        f"applied obs.command action={command.action} "
-                        f"target={command.target!r} id={command.id}"
+                    applied_ids.append(command.id)
+                    logger.info(
+                        "applied obs.command action=%s target=%r id=%s",
+                        command.action,
+                        command.target,
+                        command.id,
                     )
+                else:
+                    if applied_ids:
+                        try:
+                            _ack_commands(settings.api_url, applied_ids)
+                        except urllib.error.URLError as ack_exc:
+                            logger.warning("obs ack failed: %s", ack_exc)
             except urllib.error.URLError as exc:
-                print(f"obs poll failed: {exc}")
+                logger.warning("obs poll failed: %s", exc)
             time.sleep(max(settings.chat_interval_sec, 1.0))
     except KeyboardInterrupt:
         return

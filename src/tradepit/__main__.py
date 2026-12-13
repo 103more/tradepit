@@ -25,7 +25,7 @@ def main(argv: list[str] | None = None) -> None:
 
         run()
     elif args.service == "chat":
-        from tradepit.integrations.youtube import run
+        from tradepit.integrations.chat import run
 
         run()
     elif args.service == "obs":

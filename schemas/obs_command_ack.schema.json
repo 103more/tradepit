@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tradepit.local/schemas/obs_command_ack.schema.json",
+  "title": "TradePitObsCommandAck",
+  "description": "Ack request from tradepit-obs after successfully applying obs.command items.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ids"],
+  "properties": {
+    "ids": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Command ids that were applied successfully and may be removed from the queue."
+    }
+  }
+}

@@ -1,0 +1,14 @@
+---
+description: Dependency and package policy for TradePit
+globs: ["pyproject.toml", "uv.lock", "src/tradepit/**"]
+alwaysApply: true
+---
+
+# TradePit Dependency Policy
+
+- Prefer stdlib until a vendor or protocol truly requires a package
+- Runtime deps in `[project].dependencies`; test/lint only in `[dependency-groups].dev`
+- Vendor SDKs (Discord, YouTube, OBS, etc.) may only be imported under `src/tradepit/integrations/<vendor>/`
+- Do not add web frameworks, ORMs, or queues without a `docs/specs/` note and schema impact review
+- After adding a dep: `uv lock`, document why in the PR, keep secrets out of defaults
+- Optional extras are allowed when a vendor is heavy; default install must still run `api` + `dummy` chat + OBS path

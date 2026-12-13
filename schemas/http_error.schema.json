@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tradepit.local/schemas/http_error.schema.json",
+  "title": "TradePitHttpError",
+  "description": "Standard error body for tradepit-api JSON responses.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["error"],
+  "properties": {
+    "error": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Stable machine-readable error code (snake_case)."
+    },
+    "detail": {
+      "type": "string",
+      "description": "Optional human-readable explanation (non-secret)."
+    }
+  }
+}

@@ -11,12 +11,13 @@ without embedding proprietary logic.
 TradePit uses **contract-first Ports & Adapters**:
 
 - `schemas/` holds cross-service contracts
-- `core/` holds pure domain models
-- `api/` is the inbound port
-- `integrations/` holds outbound vendor adapters
+- `core/` holds pure domain models (sync-only)
+- `api/` is the inbound port (sync stdlib HTTP)
+- `integrations/` holds outbound vendor adapters (async allowed inside only)
 - `tradepit-*` Docker services are process boundaries
 
 New features must follow [`feature-template.md`](feature-template.md).
+Runtime rules: logging, HTTP errors, OBS ack, deps — see `.cursor/rules/tradepit-*.mdc`.
 
 ## Services
 
@@ -25,15 +26,18 @@ Browser / clients
        |
        v
   tradepit-api   <--- JSON chat events ---  tradepit-chat
+       |                                      |
+       |                                      +-- chat/dummy|discord|youtube
        |
-       +--------- JSON OBS commands ---->  tradepit-obs
+       +-- GET  /v1/obs/commands -----------> tradepit-obs
+       +-- POST /v1/obs/commands/ack <------- (after successful apply)
 ```
 
 | Service | Responsibility |
 |---|---|
-| `tradepit-api` | Public HTTP gateway (`/health`, chat events, disclaimer, OBS command queue) |
-| `tradepit-chat` | Chat source adapters (`dummy` now; Discord/YouTube later) |
-| `tradepit-obs` | OBS command consumer (poll API, apply via OBS WebSocket) |
+| `tradepit-api` | Public HTTP gateway (`/health`, chat events, disclaimer, OBS queue + ack) |
+| `tradepit-chat` | Chat dispatcher (`integrations/chat`); sources under vendor packages |
+| `tradepit-obs` | Poll → apply via OBS WebSocket → ack |
 
 Shared Python code lives in `src/tradepit/`. Process boundaries are Docker
 services named `tradepit-*`.
@@ -77,7 +81,7 @@ operator --POST /v1/disclaimer/show--> tradepit-api
 `POST /v1/disclaimer/hide` enqueues `source.hide` for `TRADEPIT_OBS_DISCLAIMER_SOURCE`.
 `GET /v1/disclaimer` returns the title/body for browser sources or operators.
 
-`tradepit-obs` maps queued commands to OBS WebSocket requests:
+`tradepit-obs` polls, applies, then acks successfully applied ids. Mapping:
 
 - `text.set` → `SetInputSettings`
 - `source.show` / `source.hide` → `SetSceneItemEnabled`
@@ -88,6 +92,10 @@ operator --POST /v1/disclaimer/show--> tradepit-api
 - Chat events: [`schemas/chat_event.schema.json`](../../schemas/chat_event.schema.json)
 - Disclaimer show request: [`schemas/disclaimer_request.schema.json`](../../schemas/disclaimer_request.schema.json)
 - OBS commands: [`schemas/obs_command.schema.json`](../../schemas/obs_command.schema.json)
+- OBS ack: [`schemas/obs_command_ack.schema.json`](../../schemas/obs_command_ack.schema.json)
+- HTTP errors: [`schemas/http_error.schema.json`](../../schemas/http_error.schema.json)
+
+Queue semantics: [`obs-command-queue.md`](obs-command-queue.md).
 
 Configuration is environment-only (`TRADEPIT_*`).
 
