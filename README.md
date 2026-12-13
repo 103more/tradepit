@@ -4,12 +4,18 @@
 
 Python パッケージは `src/tradepit/`、プロセス境界は Docker サービス `tradepit-*` に分割します。外部連携は環境変数と JSON スキーマ（`schemas/`）経由で疎結合に保ちます。
 
+- 貢献: [CONTRIBUTING.md](CONTRIBUTING.md)
+- 行動規範: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
+- セキュリティ: [SECURITY.md](SECURITY.md)
+- 仕様メモ: [docs/specs/](docs/specs/)
+
 ## 構成
 
 ```text
 src/tradepit/          # 共有 Python パッケージ
 services/Dockerfile    # tradepit-* 共通イメージ（uv / non-root）
 schemas/               # サービス間の公開 JSON 契約
+docs/specs/            # 設計メモ（契約の正は schemas/）
 docker-compose.yml
 ```
 
