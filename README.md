@@ -8,20 +8,20 @@ Python パッケージは `src/tradepit/`、プロセス境界は Docker サー�
 
 ```text
 src/tradepit/          # 共有 Python パッケージ
-services/tradepit-*/   # 各サービスの Dockerfile
+services/Dockerfile    # tradepit-* 共通イメージ（uv / non-root）
 schemas/               # サービス間の公開 JSON 契約
 docker-compose.yml
 ```
 
 | サービス | 役割 |
 |---|---|
-| `tradepit-api` | HTTP / WebSocket ゲートウェイ |
+| `tradepit-api` | HTTP / WebSocket ゲートウェイ（`/health` あり） |
 | `tradepit-chat` | チャット連携（例: YouTube） |
 | `tradepit-obs` | OBS WebSocket アダプタ |
 
 ## 環境変数
 
-すべて `TRADEPIT_` 接頭辞。値は `.env` に置き、テンプレートは `.env.example` を参照してください。
+すべて `TRADEPIT_` 接頭辞。値は `.env` に置き、テンプレートは `.env.example` を参照してください。`.env` が無くても `docker compose` は起動できます。
 
 | 変数 | 説明 |
 |---|---|
@@ -43,16 +43,25 @@ docker-compose.yml
 ## ローカル起動
 
 ```bash
-cp .env.example .env
-# .env を編集（秘密情報はコミットしない）
-
+cp .env.example .env   # 任意（秘密情報はコミットしない）
 docker compose up --build
 ```
 
-パッケージを直接動かす場合:
+API のヘルスチェック: `http://127.0.0.1:8080/health`
+
+パッケージを直接動かす場合（uv）:
 
 ```bash
-pip install -e .
-tradepit api    # または chat / obs
-# あるいは: python -m tradepit api
+uv sync
+uv run tradepit api    # または chat / obs
+# あるいは: uv run python -m tradepit api
+```
+
+## 開発チェック
+
+```bash
+uv sync
+uv run ruff check .
+uv run ruff format --check .
+uv run pytest
 ```

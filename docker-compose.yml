@@ -3,34 +3,62 @@ services:
     image: tradepit-api:local
     build:
       context: .
-      dockerfile: services/tradepit-api/Dockerfile
+      dockerfile: services/Dockerfile
+      args:
+        TRADEPIT_SERVICE: api
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       TRADEPIT_HOST: "0.0.0.0"
       TRADEPIT_PORT: "8080"
+      TRADEPIT_SERVICE: api
     ports:
       - "${TRADEPIT_PORT:-8080}:8080"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     restart: unless-stopped
 
   tradepit-chat:
     image: tradepit-chat:local
     build:
       context: .
-      dockerfile: services/tradepit-chat/Dockerfile
+      dockerfile: services/Dockerfile
+      args:
+        TRADEPIT_SERVICE: chat
     env_file:
-      - .env
+      - path: .env
+        required: false
+    environment:
+      TRADEPIT_SERVICE: chat
     depends_on:
-      - tradepit-api
+      tradepit-api:
+        condition: service_healthy
     restart: unless-stopped
 
   tradepit-obs:
     image: tradepit-obs:local
     build:
       context: .
-      dockerfile: services/tradepit-obs/Dockerfile
+      dockerfile: services/Dockerfile
+      args:
+        TRADEPIT_SERVICE: obs
     env_file:
-      - .env
+      - path: .env
+        required: false
+    environment:
+      TRADEPIT_SERVICE: obs
     depends_on:
-      - tradepit-api
+      tradepit-api:
+        condition: service_healthy
     restart: unless-stopped
