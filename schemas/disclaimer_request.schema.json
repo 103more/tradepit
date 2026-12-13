@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tradepit.local/schemas/disclaimer_request.schema.json",
+  "title": "TradePitDisclaimerShowRequest",
+  "description": "Request body for POST /v1/disclaimer/show.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["occasion"],
+  "properties": {
+    "occasion": {
+      "type": "string",
+      "enum": ["stream_start", "stream_end", "lunch_break"],
+      "description": "When the disclaimer should be shown during a stream."
+    }
+  }
+}

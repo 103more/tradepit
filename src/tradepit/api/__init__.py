@@ -1,4 +1,4 @@
-"""HTTP gateway for TradePit clients and internal chat ingest."""
+"""HTTP gateway for TradePit clients and internal ingest."""
 
 from __future__ import annotations
 
@@ -9,12 +9,34 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import urlparse
 
-from tradepit.config import load_settings
+from tradepit.config import Settings, load_settings
 from tradepit.core.chat_event import ChatEvent, ChatEventError, chat_event_from_dict
+from tradepit.core.disclaimer import (
+    OCCASIONS,
+    DisclaimerError,
+    build_hide_commands,
+    build_show_commands,
+    load_disclaimer,
+    resolve_disclaimer_path,
+)
+from tradepit.core.obs_command import ObsCommand
 
 _MAX_EVENTS = 100
 _events: deque[dict[str, Any]] = deque(maxlen=_MAX_EVENTS)
 _events_lock = threading.Lock()
+
+_MAX_OBS_COMMANDS = 100
+_obs_commands: deque[dict[str, Any]] = deque(maxlen=_MAX_OBS_COMMANDS)
+_obs_commands_lock = threading.Lock()
+
+_settings: Settings | None = None
+
+
+def _get_settings() -> Settings:
+    global _settings
+    if _settings is None:
+        _settings = load_settings()
+    return _settings
 
 
 def _store_event(event: ChatEvent) -> dict[str, Any]:
@@ -29,14 +51,41 @@ def _list_events() -> list[dict[str, Any]]:
         return list(_events)
 
 
+def _store_obs_commands(commands: list[ObsCommand]) -> list[dict[str, Any]]:
+    stored: list[dict[str, Any]] = []
+    with _obs_commands_lock:
+        for command in commands:
+            payload = command.to_dict()
+            _obs_commands.append(payload)
+            stored.append(payload)
+    return stored
+
+
+def _list_obs_commands() -> list[dict[str, Any]]:
+    with _obs_commands_lock:
+        return list(_obs_commands)
+
+
 def clear_events() -> None:
-    """Clear the in-memory buffer (tests only)."""
+    """Clear the in-memory chat buffer (tests only)."""
     with _events_lock:
         _events.clear()
 
 
+def clear_obs_commands() -> None:
+    """Clear the in-memory OBS command buffer (tests only)."""
+    with _obs_commands_lock:
+        _obs_commands.clear()
+
+
+def reset_settings_cache() -> None:
+    """Reset cached settings (tests only)."""
+    global _settings
+    _settings = None
+
+
 class TradePitAPIHandler(BaseHTTPRequestHandler):
-    """HTTP handler for health checks and chat_event ingest/list."""
+    """HTTP handler for health, chat events, disclaimer, and OBS commands."""
 
     def do_GET(self) -> None:
         path = urlparse(self.path).path
@@ -46,18 +95,35 @@ class TradePitAPIHandler(BaseHTTPRequestHandler):
         if path == "/v1/chat/events":
             self._send_json(200, {"events": _list_events()})
             return
+        if path == "/v1/obs/commands":
+            self._send_json(200, {"commands": _list_obs_commands()})
+            return
+        if path == "/v1/disclaimer":
+            self._handle_get_disclaimer()
+            return
         self._send_json(404, {"error": "not_found"})
 
     def do_POST(self) -> None:
         path = urlparse(self.path).path
-        if path != "/v1/chat/events":
-            self._send_json(404, {"error": "not_found"})
+        if path == "/v1/chat/events":
+            self._handle_post_chat_event()
             return
+        if path == "/v1/disclaimer/show":
+            self._handle_disclaimer_show()
+            return
+        if path == "/v1/disclaimer/hide":
+            self._handle_disclaimer_hide()
+            return
+        self._send_json(404, {"error": "not_found"})
 
+    def _read_json_body(self) -> Any:
         length = int(self.headers.get("Content-Length", "0"))
         raw = self.rfile.read(length) if length > 0 else b"{}"
+        return json.loads(raw.decode("utf-8"))
+
+    def _handle_post_chat_event(self) -> None:
         try:
-            data = json.loads(raw.decode("utf-8"))
+            data = self._read_json_body()
             event = chat_event_from_dict(data)
         except UnicodeDecodeError, json.JSONDecodeError:
             self._send_json(400, {"error": "invalid_json"})
@@ -69,21 +135,94 @@ class TradePitAPIHandler(BaseHTTPRequestHandler):
         stored = _store_event(event)
         self._send_json(201, {"event": stored})
 
+    def _handle_get_disclaimer(self) -> None:
+        settings = _get_settings()
+        try:
+            path = resolve_disclaimer_path(settings.disclaimer_path)
+            document = load_disclaimer(path)
+        except DisclaimerError as exc:
+            self._send_json(
+                500, {"error": "disclaimer_unavailable", "detail": str(exc)}
+            )
+            return
+        self._send_json(
+            200,
+            {
+                "title": document.title,
+                "body": document.body,
+                "text": document.text,
+                "occasions": sorted(OCCASIONS),
+            },
+        )
+
+    def _handle_disclaimer_show(self) -> None:
+        settings = _get_settings()
+        try:
+            data = self._read_json_body()
+            if not isinstance(data, dict):
+                raise DisclaimerError("request body must be a JSON object")
+            occasion = data.get("occasion")
+            path = resolve_disclaimer_path(settings.disclaimer_path)
+            document = load_disclaimer(path)
+            commands = build_show_commands(
+                document,
+                source_name=settings.obs_disclaimer_source,
+                occasion=occasion if isinstance(occasion, str) else "",
+            )
+        except UnicodeDecodeError, json.JSONDecodeError:
+            self._send_json(400, {"error": "invalid_json"})
+            return
+        except DisclaimerError as exc:
+            self._send_json(
+                400, {"error": "invalid_disclaimer_request", "detail": str(exc)}
+            )
+            return
+
+        stored = _store_obs_commands(commands)
+        self._send_json(
+            202,
+            {
+                "occasion": data.get("occasion"),
+                "source": settings.obs_disclaimer_source,
+                "commands": stored,
+            },
+        )
+
+    def _handle_disclaimer_hide(self) -> None:
+        settings = _get_settings()
+        try:
+            commands = build_hide_commands(source_name=settings.obs_disclaimer_source)
+        except DisclaimerError as exc:
+            self._send_json(
+                400, {"error": "invalid_disclaimer_request", "detail": str(exc)}
+            )
+            return
+        stored = _store_obs_commands(commands)
+        self._send_json(
+            202,
+            {
+                "source": settings.obs_disclaimer_source,
+                "commands": stored,
+            },
+        )
+
     def log_message(self, format: str, *args: object) -> None:
         return
 
     def _send_json(self, status: int, payload: dict[str, Any]) -> None:
-        body = json.dumps(payload).encode("utf-8")
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
-        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
 
 
 def run() -> None:
-    """Start the API gateway with health and chat_event endpoints."""
+    """Start the API gateway."""
     settings = load_settings()
+    global _settings
+    _settings = settings
     server = ThreadingHTTPServer((settings.host, settings.port), TradePitAPIHandler)
     print(
         f"tradepit-api listening on {settings.host}:{settings.port} "

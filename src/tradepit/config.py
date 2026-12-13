@@ -26,6 +26,8 @@ class Settings:
     discord_channel_id: str
     obs_ws_url: str
     obs_ws_password: str
+    obs_disclaimer_source: str
+    disclaimer_path: str
 
 
 def load_settings() -> Settings:
@@ -43,4 +45,6 @@ def load_settings() -> Settings:
         discord_channel_id=_env("TRADEPIT_DISCORD_CHANNEL_ID"),
         obs_ws_url=_env("TRADEPIT_OBS_WS_URL", "ws://127.0.0.1:4455"),
         obs_ws_password=_env("TRADEPIT_OBS_WS_PASSWORD"),
+        obs_disclaimer_source=_env("TRADEPIT_OBS_DISCLAIMER_SOURCE", "Disclaimer"),
+        disclaimer_path=_env("TRADEPIT_DISCLAIMER_PATH"),
     )

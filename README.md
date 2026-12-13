@@ -13,6 +13,7 @@ Python パッケージは `src/tradepit/`、プロセス境界は Docker サー�
 
 ```text
 src/tradepit/          # 共有 Python パッケージ
+content/               # 配信向け固定文言（ディスクレーマー等）
 services/Dockerfile    # tradepit-* 共通イメージ（uv / non-root）
 schemas/               # サービス間の公開 JSON 契約
 docs/specs/            # 設計メモ（契約の正は schemas/）
@@ -21,9 +22,9 @@ docker-compose.yml
 
 | サービス | 役割 |
 |---|---|
-| `tradepit-api` | HTTP ゲートウェイ（`/health`, `/v1/chat/events`） |
+| `tradepit-api` | HTTP ゲートウェイ（health / chat / disclaimer / OBS コマンド） |
 | `tradepit-chat` | チャット連携（現在は `dummy`。将来 Discord / YouTube） |
-| `tradepit-obs` | OBS WebSocket アダプタ |
+| `tradepit-obs` | OBS コマンド消費（現状はポーリング＋ログ） |
 
 ## 環境変数
 
@@ -36,19 +37,22 @@ docker-compose.yml
 | `TRADEPIT_HOST` | API バインドホスト |
 | `TRADEPIT_PORT` | API バインドポート |
 | `TRADEPIT_CHAT_SOURCE` | チャット入力（`dummy` / `discord` / `youtube`。実装済みは `dummy`） |
-| `TRADEPIT_API_URL` | chat → api のベース URL |
-| `TRADEPIT_CHAT_INTERVAL_SEC` | ダミーイベント送信間隔（秒） |
+| `TRADEPIT_API_URL` | chat/obs → api のベース URL |
+| `TRADEPIT_CHAT_INTERVAL_SEC` | ダミー送信・OBS ポーリング間隔（秒） |
 | `TRADEPIT_YOUTUBE_API_KEY` | YouTube Data API キー（将来用） |
 | `TRADEPIT_DISCORD_BOT_TOKEN` | Discord Bot Token（将来用） |
 | `TRADEPIT_DISCORD_CHANNEL_ID` | Discord チャンネル ID（将来用） |
 | `TRADEPIT_OBS_WS_URL` | OBS WebSocket URL |
 | `TRADEPIT_OBS_WS_PASSWORD` | OBS WebSocket パスワード（任意） |
+| `TRADEPIT_OBS_DISCLAIMER_SOURCE` | ディスクレーマー用 OBS ソース名 |
+| `TRADEPIT_DISCLAIMER_PATH` | 文言ファイルパス（空なら `content/disclaimer.md`） |
 
 新しい環境変数を追加する場合は、`.env.example` に空プレースホルダを追加し、この表にも一行追記してください。
 
 ## 公開契約（schemas）
 
 - [`schemas/chat_event.schema.json`](schemas/chat_event.schema.json) — `tradepit-chat` → `tradepit-api`
+- [`schemas/disclaimer_request.schema.json`](schemas/disclaimer_request.schema.json) — disclaimer show リクエスト
 - [`schemas/obs_command.schema.json`](schemas/obs_command.schema.json) — `tradepit-api` → `tradepit-obs`
 
 ## ローカル起動
@@ -58,12 +62,13 @@ cp .env.example .env   # 任意（秘密情報はコミットしない）
 docker compose up --build
 ```
 
-または uv で API とダミー chat を別ターミナル起動:
+または uv でサービスを別ターミナル起動:
 
 ```bash
 uv sync
 uv run tradepit api
 uv run tradepit chat
+uv run tradepit obs
 ```
 
 確認:
@@ -71,7 +76,17 @@ uv run tradepit chat
 ```bash
 curl http://127.0.0.1:8080/health
 curl http://127.0.0.1:8080/v1/chat/events
+curl http://127.0.0.1:8080/v1/disclaimer
+curl -X POST http://127.0.0.1:8080/v1/disclaimer/show \
+  -H "Content-Type: application/json" \
+  -d "{\"occasion\":\"stream_start\"}"
+curl -X POST http://127.0.0.1:8080/v1/disclaimer/hide \
+  -H "Content-Type: application/json" \
+  -d "{}"
+curl http://127.0.0.1:8080/v1/obs/commands
 ```
+
+`occasion` は `stream_start` / `stream_end` / `lunch_break` です。
 
 ## 開発チェック
 

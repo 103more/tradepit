@@ -18,6 +18,7 @@ RUN groupadd --system tradepit \
 
 COPY --chown=tradepit:tradepit pyproject.toml uv.lock README.md LICENSE ./
 COPY --chown=tradepit:tradepit src ./src
+COPY --chown=tradepit:tradepit content ./content
 
 RUN uv sync --frozen --no-dev \
     && chown -R tradepit:tradepit /app

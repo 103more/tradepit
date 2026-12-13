@@ -60,6 +60,7 @@ services:
         required: false
     environment:
       TRADEPIT_SERVICE: obs
+      TRADEPIT_API_URL: http://tradepit-api:8080
     depends_on:
       tradepit-api:
         condition: service_healthy

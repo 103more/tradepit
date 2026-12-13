@@ -17,3 +17,4 @@ docs
 tests
 *.md
 !README.md
+!content/disclaimer.md

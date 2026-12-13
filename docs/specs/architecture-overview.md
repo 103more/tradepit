@@ -19,9 +19,9 @@ Browser / clients
 
 | Service | Responsibility |
 |---|---|
-| `tradepit-api` | Public HTTP gateway (`/health`, `/v1/chat/events`) |
+| `tradepit-api` | Public HTTP gateway (`/health`, chat events, disclaimer, OBS command queue) |
 | `tradepit-chat` | Chat source adapters (`dummy` now; Discord/YouTube later) |
-| `tradepit-obs` | OBS WebSocket command bridge |
+| `tradepit-obs` | OBS command consumer (polling now; WebSocket send later) |
 
 Shared Python code lives in `src/tradepit/`. Process boundaries are Docker
 services named `tradepit-*`.
@@ -45,9 +45,30 @@ tradepit-chat (dummy) --POST /v1/chat/events--> tradepit-api --GET /v1/chat/even
 Discord will later emit the same `chat_event` contract without changing the API
 surface.
 
+## Disclaimer overlays
+
+Canonical text lives in [`content/disclaimer.md`](../../content/disclaimer.md).
+
+Occasions: `stream_start`, `stream_end`, `lunch_break`.
+
+```text
+operator --POST /v1/disclaimer/show--> tradepit-api
+                                      |
+                                      +-- enqueue obs.command text.set + source.show
+                                      v
+                              GET /v1/obs/commands
+                                      |
+                                      v
+                                 tradepit-obs (poll/log)
+```
+
+`POST /v1/disclaimer/hide` enqueues `source.hide` for `TRADEPIT_OBS_DISCLAIMER_SOURCE`.
+`GET /v1/disclaimer` returns the title/body for browser sources or operators.
+
 ## Contracts
 
 - Chat events: [`schemas/chat_event.schema.json`](../../schemas/chat_event.schema.json)
+- Disclaimer show request: [`schemas/disclaimer_request.schema.json`](../../schemas/disclaimer_request.schema.json)
 - OBS commands: [`schemas/obs_command.schema.json`](../../schemas/obs_command.schema.json)
 
 Configuration is environment-only (`TRADEPIT_*`).

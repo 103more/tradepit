@@ -13,3 +13,4 @@ def test_load_settings_defaults() -> None:
     assert settings.host
     assert settings.chat_source == "dummy"
     assert settings.api_url.startswith("http")
+    assert settings.obs_disclaimer_source == "Disclaimer"
