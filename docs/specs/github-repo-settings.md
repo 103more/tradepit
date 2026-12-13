@@ -1,47 +1,40 @@
 # GitHub repository settings checklist
 
-Apply these settings in the GitHub UI (or `gh`) after the initial docs land.
+Status: **applied** on 2026-12-13 via `gh` (account `103more`).
 
 ## About
 
-- **Description:** `Stock trader chat streaming system (GPL-3.0)`
+- **Description:** `株式トレーダーの雑談配信用システム`（既存のまま維持）
 - **Topics:** `python`, `docker`, `streaming`, `obs`, `youtube`, `websocket`, `gplv3`, `uv`
-- **License:** GPL-3.0 (already detected from `LICENSE`)
+- **License:** GPL-3.0（`LICENSE` から検出）
 
 ## Branch protection (`main`)
 
-Recommended rules:
+Current rules:
 
-1. Require a pull request before merging (optional for solo maintainers; enable when collaboration starts)
-2. Require status checks to pass before merging:
-   - `secret-scan`
-   - `lint-and-test`
-   - `docker-build`
-3. Do not allow bypassing the above checks for administrators (optional but preferred)
-4. Restrict force pushes and deletions
+- Require status checks (strict / up-to-date): `secret-scan`, `lint-and-test`, `docker-build`
+- Force pushes: disabled
+- Branch deletions: disabled
+- Require PR reviews: **off**（ソロ運用向け。共同開発開始時に ON）
+- Enforce for admins: **off**（緊急の直接 push を残す。厳格化するなら ON）
 
-Example with GitHub CLI (requires `gh auth login`):
+Re-apply example:
 
 ```bash
-gh api -X PATCH repos/103more/tradepit \
-  -f description='Stock trader chat streaming system (GPL-3.0)' \
-  -f homepage=''
-
-gh api -X PUT repos/103more/tradepit/topics \
-  -H 'Accept: application/vnd.github+json' \
-  -f names[]=python -f names[]=docker -f names[]=streaming \
-  -f names[]=obs -f names[]=youtube -f names[]=websocket \
-  -f names[]=gplv3 -f names[]=uv
+gh repo edit 103more/tradepit \
+  --add-topic python --add-topic docker --add-topic streaming \
+  --add-topic obs --add-topic youtube --add-topic websocket \
+  --add-topic gplv3 --add-topic uv
 
 gh api -X PUT repos/103more/tradepit/branches/main/protection \
-  -H 'Accept: application/vnd.github+json' \
+  -H "Accept: application/vnd.github+json" \
   --input - <<'EOF'
 {
   "required_status_checks": {
     "strict": true,
     "contexts": ["secret-scan", "lint-and-test", "docker-build"]
   },
-  "enforce_admins": true,
+  "enforce_admins": false,
   "required_pull_request_reviews": null,
   "restrictions": null,
   "allow_force_pushes": false,
@@ -52,6 +45,6 @@ EOF
 
 ## Features
 
-- Issues: enabled (templates under `.github/ISSUE_TEMPLATE/`)
-- Discussions: optional
-- Security advisories: use `SECURITY.md` reporting path
+- Issues: enabled（`.github/ISSUE_TEMPLATE/`）
+- Dependabot: enabled（`.github/dependabot.yml`）
+- Security reports: `SECURITY.md`
