@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tradepit.local/schemas/obs_command.schema.json",
+  "title": "TradePitObsCommand",
+  "description": "Command message sent from tradepit-api to tradepit-obs.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "id", "timestamp", "action"],
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "obs.command"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Opaque unique command id for idempotency."
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 UTC timestamp when the command was issued."
+    },
+    "action": {
+      "type": "string",
+      "enum": ["scene.switch", "source.show", "source.hide", "text.set"],
+      "description": "High-level OBS action (mapped by tradepit-obs)."
+    },
+    "target": {
+      "type": "string",
+      "description": "Scene or source name targeted by the action."
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Action-specific parameters (non-secret)."
+    }
+  }
+}

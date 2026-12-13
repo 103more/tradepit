@@ -1,0 +1,36 @@
+services:
+  tradepit-api:
+    image: tradepit-api:local
+    build:
+      context: .
+      dockerfile: services/tradepit-api/Dockerfile
+    env_file:
+      - .env
+    environment:
+      TRADEPIT_HOST: "0.0.0.0"
+      TRADEPIT_PORT: "8080"
+    ports:
+      - "${TRADEPIT_PORT:-8080}:8080"
+    restart: unless-stopped
+
+  tradepit-chat:
+    image: tradepit-chat:local
+    build:
+      context: .
+      dockerfile: services/tradepit-chat/Dockerfile
+    env_file:
+      - .env
+    depends_on:
+      - tradepit-api
+    restart: unless-stopped
+
+  tradepit-obs:
+    image: tradepit-obs:local
+    build:
+      context: .
+      dockerfile: services/tradepit-obs/Dockerfile
+    env_file:
+      - .env
+    depends_on:
+      - tradepit-api
+    restart: unless-stopped

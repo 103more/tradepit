@@ -1,0 +1,13 @@
+---
+description: Rules for TradePit public repository development
+globs: ["**/*"]
+alwaysApply: true
+---
+
+# TradePit Development Rules (Public Repository)
+
+- This repository (`tradepit`) is PUBLIC and licensed under GPL v3. Never hardcode personal file paths, private IP addresses, domains, account IDs, API keys, or secrets.
+- Use `tradepit` (lowercase snake_case) for Python packages/modules, `TRADEPIT_` (UPPER_SNAKE_CASE) for environment variables, and `tradepit-*` (kebab-case) for Docker/service names.
+- Keep external integrations (such as market-data feeds, OBS, or chat platforms) loosely coupled via documented JSON schemas, WebSockets, or environment variables.
+- Whenever adding a new environment variable, add an empty placeholder to `.env.example` and document it in `README.md`.
+- Use clear Python 3.12+ type hints and concise docstrings. Never copy proprietary logic from private repositories into this codebase.
