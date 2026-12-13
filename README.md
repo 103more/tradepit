@@ -43,7 +43,8 @@ docker-compose.yml
 | `TRADEPIT_DISCORD_BOT_TOKEN` | Discord Bot Token（将来用） |
 | `TRADEPIT_DISCORD_CHANNEL_ID` | Discord チャンネル ID（将来用） |
 | `TRADEPIT_OBS_WS_URL` | OBS WebSocket URL |
-| `TRADEPIT_OBS_WS_PASSWORD` | OBS WebSocket パスワード（任意） |
+| `TRADEPIT_OBS_WS_PASSWORD` | OBS WebSocket パスワード |
+| `TRADEPIT_OBS_SCENE` | ソース表示切替に使うシーン名（空なら現在のプログラムシーン） |
 | `TRADEPIT_OBS_DISCLAIMER_SOURCE` | ディスクレーマー用 OBS ソース名 |
 | `TRADEPIT_DISCLAIMER_PATH` | 文言ファイルパス（空なら `content/disclaimer.md`） |
 
@@ -87,6 +88,23 @@ curl http://127.0.0.1:8080/v1/obs/commands
 ```
 
 `occasion` は `stream_start` / `stream_end` / `lunch_break` です。
+
+### OBS 連携
+
+1. OBS Studio で WebSocket サーバーを有効化
+2. シーンにテキストソース（既定名 `Disclaimer`）を配置
+3. `.env` に接続情報を設定
+
+```bash
+cp .env.example .env
+# TRADEPIT_OBS_WS_PASSWORD などを編集
+
+uv run tradepit api
+uv run tradepit obs
+curl -X POST http://127.0.0.1:8080/v1/disclaimer/show \
+  -H "Content-Type: application/json" \
+  -d "{\"occasion\":\"stream_start\"}"
+```
 
 ## 開発チェック
 

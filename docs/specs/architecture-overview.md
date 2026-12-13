@@ -21,7 +21,7 @@ Browser / clients
 |---|---|
 | `tradepit-api` | Public HTTP gateway (`/health`, chat events, disclaimer, OBS command queue) |
 | `tradepit-chat` | Chat source adapters (`dummy` now; Discord/YouTube later) |
-| `tradepit-obs` | OBS command consumer (polling now; WebSocket send later) |
+| `tradepit-obs` | OBS command consumer (poll API, apply via OBS WebSocket) |
 
 Shared Python code lives in `src/tradepit/`. Process boundaries are Docker
 services named `tradepit-*`.
@@ -64,6 +64,12 @@ operator --POST /v1/disclaimer/show--> tradepit-api
 
 `POST /v1/disclaimer/hide` enqueues `source.hide` for `TRADEPIT_OBS_DISCLAIMER_SOURCE`.
 `GET /v1/disclaimer` returns the title/body for browser sources or operators.
+
+`tradepit-obs` maps queued commands to OBS WebSocket requests:
+
+- `text.set` → `SetInputSettings`
+- `source.show` / `source.hide` → `SetSceneItemEnabled`
+- `scene.switch` → `SetCurrentProgramScene`
 
 ## Contracts
 
