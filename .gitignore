@@ -229,4 +229,7 @@ __marimo__/
 *.db
 *.sqlite3
 logs/
+scripts/.license_private_key.pem
+*.license_private_key.pem
+.tradepit_license_cache
 

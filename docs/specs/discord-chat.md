@@ -1,6 +1,6 @@
 # Discord integration (commands + license fetch)
 
-Status: **planned** (adapter stub only; product rules accepted)
+Status: **implemented** (REST poll; Gateway optional later)
 
 ## Goal
 
@@ -48,11 +48,21 @@ Command mapping (when implemented):
 
 ## Config
 
-Reserved / to extend at implementation:
-
 - `TRADEPIT_DISCORD_BOT_TOKEN`
-- `TRADEPIT_DISCORD_CHANNEL_ID` (command channel on streamer guild)
-- License channel id + guild access for channel ② (new `TRADEPIT_*` vars)
+- `TRADEPIT_DISCORD_CHANNEL_ID` — streamer command channel
+- `TRADEPIT_DISCORD_LICENSE_CHANNEL_ID` — project channel ②
+- `TRADEPIT_DISCORD_GUILD_ID` — role checks
+- `TRADEPIT_DISCORD_COMMAND_ROLE_ID` — optional allow-list role
+- `TRADEPIT_LICENSE_KEY` — env fallback when ② is unread
+- `TRADEPIT_LICENSE_PUBLIC_KEY_PATH` / `TRADEPIT_LICENSE_REFRESH_SEC`
+
+Run with `TRADEPIT_CHAT_SOURCE=discord` (`uv run tradepit chat`).
+
+Trade text commands:
+
+- `!trade show <source>`
+- `!trade hide <source>`
+- `!trade text <source> <body>`
 
 ## Feature gate
 

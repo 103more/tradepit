@@ -24,6 +24,12 @@ class Settings:
     youtube_api_key: str
     discord_bot_token: str
     discord_channel_id: str
+    discord_license_channel_id: str
+    discord_guild_id: str
+    discord_command_role_id: str
+    license_key: str
+    license_public_key_path: str
+    license_refresh_sec: float
     obs_ws_url: str
     obs_ws_password: str
     obs_scene: str
@@ -44,6 +50,12 @@ def load_settings() -> Settings:
         youtube_api_key=_env("TRADEPIT_YOUTUBE_API_KEY"),
         discord_bot_token=_env("TRADEPIT_DISCORD_BOT_TOKEN"),
         discord_channel_id=_env("TRADEPIT_DISCORD_CHANNEL_ID"),
+        discord_license_channel_id=_env("TRADEPIT_DISCORD_LICENSE_CHANNEL_ID"),
+        discord_guild_id=_env("TRADEPIT_DISCORD_GUILD_ID"),
+        discord_command_role_id=_env("TRADEPIT_DISCORD_COMMAND_ROLE_ID"),
+        license_key=_env("TRADEPIT_LICENSE_KEY"),
+        license_public_key_path=_env("TRADEPIT_LICENSE_PUBLIC_KEY_PATH"),
+        license_refresh_sec=float(_env("TRADEPIT_LICENSE_REFRESH_SEC", "21600")),
         obs_ws_url=_env("TRADEPIT_OBS_WS_URL", "ws://127.0.0.1:4455"),
         obs_ws_password=_env("TRADEPIT_OBS_WS_PASSWORD"),
         obs_scene=_env("TRADEPIT_OBS_SCENE"),

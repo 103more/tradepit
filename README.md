@@ -38,12 +38,18 @@ docker-compose.yml
 | `TRADEPIT_LOG_LEVEL` | ログレベル（例: `INFO`） |
 | `TRADEPIT_HOST` | API バインドホスト |
 | `TRADEPIT_PORT` | API バインドポート |
-| `TRADEPIT_CHAT_SOURCE` | チャット入力（`dummy` / `discord` / `youtube`。実装済みは `dummy`） |
+| `TRADEPIT_CHAT_SOURCE` | `dummy`（煙テスト）/ `discord`（ライセンス取得＋トレードコマンド）/ `youtube`（未実装） |
 | `TRADEPIT_API_URL` | chat/obs → api のベース URL |
-| `TRADEPIT_CHAT_INTERVAL_SEC` | ダミー送信・OBS ポーリング間隔（秒） |
-| `TRADEPIT_YOUTUBE_API_KEY` | YouTube Data API キー（将来用） |
-| `TRADEPIT_DISCORD_BOT_TOKEN` | Discord Bot Token（将来用） |
-| `TRADEPIT_DISCORD_CHANNEL_ID` | Discord チャンネル ID（将来用） |
+| `TRADEPIT_CHAT_INTERVAL_SEC` | ダミー送信・OBS / Discord ポーリング間隔（秒） |
+| `TRADEPIT_YOUTUBE_API_KEY` | YouTube Data API キー（任意・デフォルト未使用） |
+| `TRADEPIT_DISCORD_BOT_TOKEN` | Discord Bot Token |
+| `TRADEPIT_DISCORD_CHANNEL_ID` | 配信者 Discord のトレードコマンドチャンネル ID |
+| `TRADEPIT_DISCORD_LICENSE_CHANNEL_ID` | プロジェクト Discord ②（月次キー）チャンネル ID |
+| `TRADEPIT_DISCORD_GUILD_ID` | コマンド role 判定用ギルド ID |
+| `TRADEPIT_DISCORD_COMMAND_ROLE_ID` | コマンド許可 role（空なら role チェックなし） |
+| `TRADEPIT_LICENSE_KEY` | 月次ライセンス（Discord 未設定時のフォールバック） |
+| `TRADEPIT_LICENSE_PUBLIC_KEY_PATH` | 公開鍵 PEM（空なら `content/license_public_key.pem`） |
+| `TRADEPIT_LICENSE_REFRESH_SEC` | Discord ② 再取得間隔（秒、既定 21600） |
 | `TRADEPIT_OBS_WS_URL` | OBS WebSocket URL |
 | `TRADEPIT_OBS_WS_PASSWORD` | OBS WebSocket パスワード |
 | `TRADEPIT_OBS_SCENE` | ソース表示切替に使うシーン名（空なら現在のプログラムシーン） |
@@ -59,6 +65,7 @@ docker-compose.yml
 - [`schemas/obs_command.schema.json`](schemas/obs_command.schema.json) — `tradepit-api` → `tradepit-obs`
 - [`schemas/obs_command_ack.schema.json`](schemas/obs_command_ack.schema.json) — `tradepit-obs` → ack
 - [`schemas/http_error.schema.json`](schemas/http_error.schema.json) — API エラー JSON
+- [`schemas/license_token.schema.json`](schemas/license_token.schema.json) — 月次ライセンス claims
 
 ## ローカル起動
 
@@ -80,6 +87,7 @@ uv run tradepit obs
 
 ```bash
 curl http://127.0.0.1:8080/health
+curl http://127.0.0.1:8080/v1/license
 curl http://127.0.0.1:8080/v1/chat/events
 curl http://127.0.0.1:8080/v1/disclaimer
 curl -X POST http://127.0.0.1:8080/v1/disclaimer/show \
@@ -113,6 +121,27 @@ curl -X POST http://127.0.0.1:8080/v1/disclaimer/show \
   -H "Content-Type: application/json" \
   -d "{\"occasion\":\"stream_start\"}"
 ```
+
+### ライセンス発行（運営者）
+
+秘密鍵はリポジトリに入れないでください（例: `scripts/.license_private_key.pem`）。
+
+```bash
+export TRADEPIT_LICENSE_PRIVATE_KEY_PATH=scripts/.license_private_key.pem
+uv run python scripts/issue_license.py
+# 出力を Discord チャンネル②へ投稿
+```
+
+ローカル検証（Discord なし）:
+
+```bash
+# issue_license.py のトークン行だけを TRADEPIT_LICENSE_KEY に設定
+uv run tradepit api
+curl http://127.0.0.1:8080/v1/license
+TRADEPIT_CHAT_SOURCE=discord uv run tradepit chat
+```
+
+トレードコマンド例（ライセンス有効時）: `!trade show Disclaimer` / `!trade hide Disclaimer` / `!trade text Board hello`
 
 ## 開発チェック
 

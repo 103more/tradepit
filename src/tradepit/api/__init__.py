@@ -21,7 +21,8 @@ from tradepit.core.disclaimer import (
     resolve_disclaimer_path,
 )
 from tradepit.core.http_error import http_error
-from tradepit.core.obs_command import ObsCommand
+from tradepit.core.license import LicenseStatus, evaluate_license
+from tradepit.core.obs_command import ObsCommand, ObsCommandError, obs_command_from_dict
 from tradepit.logging_config import configure_logging
 
 logger = logging.getLogger("tradepit.api")
@@ -35,6 +36,10 @@ _obs_commands: deque[dict[str, Any]] = deque(maxlen=_MAX_OBS_COMMANDS)
 _obs_commands_lock = threading.Lock()
 
 _settings: Settings | None = None
+_license_status: LicenseStatus = LicenseStatus(
+    ok=False, trade_share_allowed=False, reason="missing"
+)
+_license_lock = threading.Lock()
 
 
 def _get_settings() -> Settings:
@@ -107,6 +112,30 @@ def reset_settings_cache() -> None:
     _settings = None
 
 
+def get_license_status() -> LicenseStatus:
+    """Return the last known license status (no raw token)."""
+    with _license_lock:
+        return _license_status
+
+
+def set_license_status(status: LicenseStatus) -> None:
+    """Update license status from the Discord worker or startup eval."""
+    global _license_status
+    with _license_lock:
+        _license_status = status
+
+
+def refresh_license_from_settings(settings: Settings | None = None) -> LicenseStatus:
+    """Evaluate TRADEPIT_LICENSE_KEY for API-local status (env fallback)."""
+    cfg = settings or _get_settings()
+    status = evaluate_license(
+        cfg.license_key,
+        public_key_path=cfg.license_public_key_path or None,
+    )
+    set_license_status(status)
+    return status
+
+
 class TradePitAPIHandler(BaseHTTPRequestHandler):
     """HTTP handler for health, chat events, disclaimer, and OBS commands."""
 
@@ -120,6 +149,9 @@ class TradePitAPIHandler(BaseHTTPRequestHandler):
             return
         if path == "/v1/obs/commands":
             self._send_json(200, {"commands": _list_obs_commands()})
+            return
+        if path == "/v1/license":
+            self._send_json(200, get_license_status().to_dict())
             return
         if path == "/v1/disclaimer":
             self._handle_get_disclaimer()
@@ -137,8 +169,14 @@ class TradePitAPIHandler(BaseHTTPRequestHandler):
         if path == "/v1/disclaimer/hide":
             self._handle_disclaimer_hide()
             return
+        if path == "/v1/obs/commands":
+            self._handle_post_obs_command()
+            return
         if path == "/v1/obs/commands/ack":
             self._handle_obs_ack()
+            return
+        if path == "/v1/license":
+            self._handle_post_license_status()
             return
         self._send_json(404, http_error("not_found"))
 
@@ -226,6 +264,85 @@ class TradePitAPIHandler(BaseHTTPRequestHandler):
             },
         )
 
+    def _handle_post_obs_command(self) -> None:
+        status = get_license_status()
+        if not status.trade_share_allowed:
+            self._send_json(
+                403,
+                http_error(
+                    "trade_share_restricted",
+                    f"license reason={status.reason}",
+                ),
+            )
+            return
+        try:
+            data = self._read_json_body()
+            command = obs_command_from_dict(data)
+        except UnicodeDecodeError, json.JSONDecodeError:
+            self._send_json(400, http_error("invalid_json"))
+            return
+        except ObsCommandError as exc:
+            self._send_json(400, http_error("invalid_obs_command", str(exc)))
+            return
+        stored = _store_obs_commands([command])
+        self._send_json(202, {"command": stored[0]})
+
+    def _handle_post_license_status(self) -> None:
+        """Accept operator-safe status push from the Discord worker (no token)."""
+        try:
+            data = self._read_json_body()
+        except UnicodeDecodeError, json.JSONDecodeError:
+            self._send_json(400, http_error("invalid_json"))
+            return
+        if not isinstance(data, dict):
+            self._send_json(
+                400,
+                http_error("invalid_license_status", "body must be object"),
+            )
+            return
+        ok = data.get("ok")
+        allowed = data.get("trade_share_allowed")
+        reason = data.get("reason")
+        if not isinstance(ok, bool) or not isinstance(allowed, bool):
+            self._send_json(
+                400,
+                http_error(
+                    "invalid_license_status",
+                    "ok and trade_share_allowed must be booleans",
+                ),
+            )
+            return
+        if not isinstance(reason, str) or not reason.strip():
+            self._send_json(
+                400,
+                http_error("invalid_license_status", "reason must be a string"),
+            )
+            return
+        period = data.get("period", "")
+        tier = data.get("tier", "")
+        if period is None:
+            period = ""
+        if tier is None:
+            tier = ""
+        if not isinstance(period, str) or not isinstance(tier, str):
+            self._send_json(
+                400,
+                http_error(
+                    "invalid_license_status",
+                    "period/tier must be strings",
+                ),
+            )
+            return
+        status = LicenseStatus(
+            ok=ok,
+            trade_share_allowed=allowed,
+            reason=reason.strip(),
+            period=period,
+            tier=tier,
+        )
+        set_license_status(status)
+        self._send_json(200, status.to_dict())
+
     def _handle_obs_ack(self) -> None:
         try:
             data = self._read_json_body()
@@ -270,6 +387,13 @@ def run() -> None:
     configure_logging(settings.log_level)
     global _settings
     _settings = settings
+    status = refresh_license_from_settings(settings)
+    logger.info(
+        "license ok=%s reason=%s trade_share=%s",
+        status.ok,
+        status.reason,
+        status.trade_share_allowed,
+    )
     server = ThreadingHTTPServer((settings.host, settings.port), TradePitAPIHandler)
     logger.info(
         "listening on %s:%s (env=%s, chat_source=%s)",

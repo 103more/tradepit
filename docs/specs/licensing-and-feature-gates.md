@@ -1,6 +1,6 @@
 # Licensing and feature gates
 
-Status: **accepted** (product decision; implementation pending)
+Status: **accepted** (core + Discord fetch/commands implemented)
 
 ## Goal
 

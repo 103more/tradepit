@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tradepit.local/schemas/license_token.schema.json",
+  "title": "TradePitLicenseToken",
+  "description": "Signed monthly license claims (payload inside the wire token).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "tier", "period"],
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "tradepit.license"
+    },
+    "tier": {
+      "type": "string",
+      "const": "streamer"
+    },
+    "period": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+      "description": "UTC calendar month YYYY-MM covered by this license."
+    }
+  }
+}
