@@ -9,6 +9,7 @@ Python パッケージは `src/tradepit/`、プロセス境界は Docker サー�
 - セキュリティ: [SECURITY.md](SECURITY.md)
 - 仕様メモ: [docs/specs/](docs/specs/)
 - 機能追加ひな型: [docs/specs/feature-template.md](docs/specs/feature-template.md)
+- ライセンス／機能制限: [docs/specs/licensing-and-feature-gates.md](docs/specs/licensing-and-feature-gates.md)
 
 ## 構成
 

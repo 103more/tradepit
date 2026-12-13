@@ -2,16 +2,21 @@
 
 ## Goals
 
-TradePit is a chat streaming companion for stock traders. Public code stays
-loosely coupled so market-data feeds, OBS, and chat platforms can be swapped
-without embedding proprietary logic.
+TradePit is a **self-hosted** streaming companion kit for stock-trader
+broadcasters. Each streamer runs their own processes. The public repository
+ships contracts and adapters; the project owner does **not** host stream-path
+compute for operators.
+
+Casual chat stays on **YouTube + わんコメ**. Trade sharing and interactive
+screen updates are **license-gated** via a monthly key on Discord channel ②.
+Details: [`licensing-and-feature-gates.md`](licensing-and-feature-gates.md).
 
 ## Architecture style
 
 TradePit uses **contract-first Ports & Adapters**:
 
 - `schemas/` holds cross-service contracts
-- `core/` holds pure domain models (sync-only)
+- `core/` holds pure domain models (sync-only; includes future license verify)
 - `api/` is the inbound port (sync stdlib HTTP)
 - `integrations/` holds outbound vendor adapters (async allowed inside only)
 - `tradepit-*` Docker services are process boundaries
@@ -19,15 +24,32 @@ TradePit uses **contract-first Ports & Adapters**:
 New features must follow [`feature-template.md`](feature-template.md).
 Runtime rules: logging, HTTP errors, OBS ack, deps — see `.cursor/rules/tradepit-*.mdc`.
 
+## Product data paths
+
+```text
+YouTube live chat ──► わんコメ ──► on-stream 雑談 (outside TradePit)
+
+Project Discord ② (streamer tier)
+       │  monthly TRADEPIT_LICENSE post
+       ▼
+streamer TradePit ── fetch/verify at start + refresh
+       │
+       ├─ license OK  → trade-share / Discord commands enabled
+       └─ license fail → restricted: own P&L only, no shared trade UI
+
+Streamer Discord (command channel)
+       │  membership trade commands (only if license OK)
+       ▼
+  tradepit-api ── obs.command queue ──► tradepit-obs ──► OBS
+```
+
 ## Services
 
 ```text
 Browser / clients
        |
        v
-  tradepit-api   <--- JSON chat events ---  tradepit-chat
-       |                                      |
-       |                                      +-- chat/dummy|discord|youtube
+  tradepit-api   <--- events / commands ---  workers (chat/discord)
        |
        +-- GET  /v1/obs/commands -----------> tradepit-obs
        +-- POST /v1/obs/commands/ack <------- (after successful apply)
@@ -35,31 +57,32 @@ Browser / clients
 
 | Service | Responsibility |
 |---|---|
-| `tradepit-api` | Public HTTP gateway (`/health`, chat events, disclaimer, OBS queue + ack) |
-| `tradepit-chat` | Chat dispatcher (`integrations/chat`); sources under vendor packages |
+| `tradepit-api` | HTTP gateway (`/health`, chat buffer, disclaimer, OBS queue + ack) |
+| `tradepit-chat` | Worker entry (`integrations/chat`); dummy today; Discord later |
 | `tradepit-obs` | Poll → apply via OBS WebSocket → ack |
 
 Shared Python code lives in `src/tradepit/`. Process boundaries are Docker
 services named `tradepit-*`.
 
-## Chat sources
+## Chat / command sources
 
-`TRADEPIT_CHAT_SOURCE` selects the chat adapter:
+| Source | Status | Role |
+|---|---|---|
+| `dummy` | Implemented | Local smoke posts to `chat.event` |
+| Discord commands | Planned | Trade-share commands; **license-gated** |
+| Discord channel ② | Planned | Monthly license fetch only |
+| YouTube inside TradePit | Deferred | Default product uses わんコメ instead |
 
-| Value | Status |
-|---|---|
-| `dummy` | Implemented — periodic synthetic `chat_event` POSTs |
-| `discord` | Reserved (env placeholders only) |
-| `youtube` | Reserved (env placeholders only) |
+`TRADEPIT_CHAT_SOURCE` currently selects a single worker adapter. The accepted
+product model needs Discord license fetch + command listen without replacing
+わんコメ; implementation may split env/roles later without breaking
+`chat.event` / `obs.command` contracts.
 
 Dummy path (current default):
 
 ```text
 tradepit-chat (dummy) --POST /v1/chat/events--> tradepit-api --GET /v1/chat/events--> clients
 ```
-
-Discord will later emit the same `chat_event` contract without changing the API
-surface.
 
 ## Disclaimer overlays
 
@@ -75,13 +98,13 @@ operator --POST /v1/disclaimer/show--> tradepit-api
                               GET /v1/obs/commands
                                       |
                                       v
-                                 tradepit-obs (poll/log)
+                                 tradepit-obs (apply + ack)
 ```
 
 `POST /v1/disclaimer/hide` enqueues `source.hide` for `TRADEPIT_OBS_DISCLAIMER_SOURCE`.
 `GET /v1/disclaimer` returns the title/body for browser sources or operators.
 
-`tradepit-obs` polls, applies, then acks successfully applied ids. Mapping:
+`tradepit-obs` mapping:
 
 - `text.set` → `SetInputSettings`
 - `source.show` / `source.hide` → `SetSceneItemEnabled`
@@ -96,6 +119,7 @@ operator --POST /v1/disclaimer/show--> tradepit-api
 - HTTP errors: [`schemas/http_error.schema.json`](../../schemas/http_error.schema.json)
 
 Queue semantics: [`obs-command-queue.md`](obs-command-queue.md).
+License / gates: [`licensing-and-feature-gates.md`](licensing-and-feature-gates.md).
 
 Configuration is environment-only (`TRADEPIT_*`).
 
@@ -103,3 +127,5 @@ Configuration is environment-only (`TRADEPIT_*`).
 
 - Proprietary strategy or brokerage execution logic
 - Hard-coded private hosts, account IDs, or credentials
+- Owner-hosted stream relay or license activation API
+- Replacing わんコメ for default 雑談 display

@@ -1,52 +1,79 @@
-# Discord chat source
+# Discord integration (commands + license fetch)
 
-Status: **planned** (adapter stub only)
+Status: **planned** (adapter stub only; product rules accepted)
 
 ## Goal
 
-Ingest Discord channel messages into TradePit as `chat.event` payloads so OBS /
-overlay clients see the same contract as dummy and YouTube sources.
+Use Discord for two separate jobs:
+
+1. **License fetch** — read the monthly key from the project community
+   channel ② (streamer tier). See [`licensing-and-feature-gates.md`](licensing-and-feature-gates.md).
+2. **Trade commands** — on the **streamer's own** Discord command channel,
+   accept membership trade posts and turn them into `obs.command` (or future
+   trade-share contracts) when the license is valid.
+
+Casual / 雑談 chat is **not** Discord's job in the default product; that stays
+on YouTube + わんコメ.
 
 ## Triggers
 
-- `TRADEPIT_CHAT_SOURCE=discord`
-- Bot token + channel id configured via env
+- Process start + periodic license refresh → read channel ②
+- Message created in streamer command channel → parse trade command (only if
+  `license_ok`)
 
 ## Inputs / outputs
 
-| Direction | Contract |
-|---|---|
-| In | Discord Gateway / REST message objects (vendor-only inside adapter) |
-| Out | `POST /v1/chat/events` with [`chat_event.schema.json`](../../schemas/chat_event.schema.json) |
+| Path | In | Out |
+|---|---|---|
+| License | Discord channel ② message (`TRADEPIT_LICENSE …`) | In-memory / local license state |
+| Commands | Streamer Discord text channel | `obs.command` queue via API (license-gated) |
 
-Mapping requirements:
+Do **not** map license messages to `chat.event`.
+Do **not** render license tokens to OBS.
 
-- `platform`: `"discord"`
-- `author`: display name or username (no token material)
-- `text`: message content (plain text; strip secrets if pasted)
-- `meta`: optional non-secret ids (channel/message) only
+Command mapping (when implemented):
+
+- Require configured role(s) on the streamer's guild (general membership course
+  or streamer-local equivalent)
+- Vendor payloads stay inside `integrations/discord/`
+- Domain output uses existing contracts where possible (`obs.command`)
 
 ## Layout
 
-- Entry: `integrations/chat/` dispatcher
 - Vendor: `integrations/discord/`
-- Protocol: `ChatSource` (`name="discord"`, blocking `run()`)
-- Async Discord clients are allowed **inside** the adapter only
+- Entry for workers remains under `integrations/chat/` or a dedicated
+  `tradepit` role if command listening is split from `chat`
+- Async Discord clients allowed **inside** the adapter only
+- License verify logic belongs in `core/` (crypto verify, no Discord SDK)
 
 ## Config
 
-Already reserved:
+Reserved / to extend at implementation:
 
 - `TRADEPIT_DISCORD_BOT_TOKEN`
-- `TRADEPIT_DISCORD_CHANNEL_ID`
+- `TRADEPIT_DISCORD_CHANNEL_ID` (command channel on streamer guild)
+- License channel id + guild access for channel ② (new `TRADEPIT_*` vars)
+
+## Feature gate
+
+| License state | Command → OBS / trade share |
+|---|---|
+| Valid | Process commands |
+| Restricted | Ignore / reject commands; no shared trade UI updates |
+
+Own P&amp;L operator actions remain allowed per
+[`licensing-and-feature-gates.md`](licensing-and-feature-gates.md).
 
 ## Non-goals
 
-- Moderation bots, slash-command frameworks, multi-guild fan-out
-- Putting discord.py (or similar) imports in `core/` or `api/`
+- Owner-operated relay that forwards community Discord messages to all
+  streamers' machines
+- Putting discord.py (or similar) in `core/` or `api/`
+- Using Discord as the canonical 雑談 backchannel for on-stream display
 
 ## Test plan
 
-- Unit: vendor fixture → `ChatEvent` mapping
-- Contract: posted payload validates as `chat.event`
-- Smoke: `TRADEPIT_CHAT_SOURCE=discord` starts without leaking token in logs
+- License valid fixture → command produces `obs.command`
+- License restricted → command does not enqueue trade-share actions
+- Channel ② parser accepts monthly message shape; rejects garbage
+- Tokens never appear in logs

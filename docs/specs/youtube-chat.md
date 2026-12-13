@@ -1,55 +1,39 @@
-# YouTube live chat source
+# YouTube live chat
 
-Status: **planned** (adapter stub only)
+Status: **deferred / non-default**
 
-## Goal
+## Product decision
 
-Poll YouTube live chat and normalize messages to `chat.event` for the same
-downstream consumers as dummy/Discord.
+Casual chat (雑談) for TradePit-powered streams uses:
 
-## Triggers
+- **YouTube live chat** as the system of record (channel subscriber access is
+  enforced by YouTube)
+- **わんコメ** (or equivalent) for on-screen display
 
-- `TRADEPIT_CHAT_SOURCE=youtube`
-- API key (and later live chat id / video id) via env
+TradePit **does not** need to ingest YouTube chat for the default product path.
 
-## Inputs / outputs
+See [`licensing-and-feature-gates.md`](licensing-and-feature-gates.md).
 
-| Direction | Contract |
-|---|---|
-| In | YouTube Data API liveChatMessages (vendor-only inside adapter) |
-| Out | `POST /v1/chat/events` with [`chat_event.schema.json`](../../schemas/chat_event.schema.json) |
+## Goal (only if revisited later)
 
-Mapping requirements:
+Optional adapter to normalize YouTube live chat into `chat.event` for custom
+overlays that are not わんコメ.
 
-- `platform`: `"youtube"`
-- `author`: channel display name
-- `text`: message text
-- `meta`: optional non-secret video/liveChat ids
+## Current triggers
 
-## Layout
+None for the default deployment. `TRADEPIT_CHAT_SOURCE=youtube` remains a
+stub and must not be required to stream.
 
-- Entry: `integrations/chat/` dispatcher
-- Vendor: `integrations/youtube/`
-- Protocol: `ChatSource` (`name="youtube"`, blocking `run()`)
-- HTTP polling may stay sync; if async HTTP is added later, keep it inside the adapter
+## Non-goals (default product)
+
+- Replacing わんコメ
+- Using YouTube chat as the trade-command bus (that is Discord, license-gated)
+- Blocking 雑談 when the TradePit license is missing
 
 ## Config
 
-Already reserved:
-
-- `TRADEPIT_YOUTUBE_API_KEY`
-
-Future (add only when implementing): live video / chat id env vars with
-`.env.example` + README rows.
-
-## Non-goals
-
-- Super Chat monetization UI
-- Full YouTube Studio replacement
-- Vendor SDK usage outside `integrations/youtube/`
+- `TRADEPIT_YOUTUBE_API_KEY` — reserved for a future optional adapter only
 
 ## Test plan
 
-- Unit: API fixture → `ChatEvent` mapping
-- Contract: posted payload validates as `chat.event`
-- Smoke: missing API key logs a clear warning and does not crash-loop spam secrets
+N/A until an optional adapter is explicitly scheduled.

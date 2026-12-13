@@ -10,12 +10,13 @@ honor belong in [`schemas/`](../../schemas/).
 | Spec | Status | Summary |
 |---|---|---|
 | [architecture-overview.md](architecture-overview.md) | draft | Service boundaries and message flow |
+| [licensing-and-feature-gates.md](licensing-and-feature-gates.md) | **accepted** | Monthly Discord ② key; trade-share gate |
 | [feature-template.md](feature-template.md) | template | Checklist for every new feature |
 | [http-errors.md](http-errors.md) | accepted | Standard API error JSON |
 | [logging.md](logging.md) | accepted | `TRADEPIT_LOG_LEVEL` + logger names |
 | [obs-command-queue.md](obs-command-queue.md) | accepted | Poll + ack semantics |
-| [discord-chat.md](discord-chat.md) | planned | Discord → `chat.event` |
-| [youtube-chat.md](youtube-chat.md) | planned | YouTube → `chat.event` |
+| [discord-chat.md](discord-chat.md) | planned | License fetch + trade commands |
+| [youtube-chat.md](youtube-chat.md) | deferred | Default = わんコメ; adapter optional later |
 | [github-repo-settings.md](github-repo-settings.md) | checklist | Description / topics / branch protection |
 
 ## Conventions
@@ -24,3 +25,4 @@ honor belong in [`schemas/`](../../schemas/).
 - Keep vendor-specific details inside `src/tradepit/integrations/`
 - Document every new `TRADEPIT_*` variable in `.env.example` and `README.md`
 - Start each feature from [feature-template.md](feature-template.md)
+- Product access control: [licensing-and-feature-gates.md](licensing-and-feature-gates.md)
