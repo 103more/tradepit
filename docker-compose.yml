@@ -41,6 +41,8 @@ services:
         required: false
     environment:
       TRADEPIT_SERVICE: chat
+      TRADEPIT_CHAT_SOURCE: dummy
+      TRADEPIT_API_URL: http://tradepit-api:8080
     depends_on:
       tradepit-api:
         condition: service_healthy

@@ -19,12 +19,31 @@ Browser / clients
 
 | Service | Responsibility |
 |---|---|
-| `tradepit-api` | Public HTTP/WebSocket gateway and health endpoint |
-| `tradepit-chat` | Chat platform adapters (e.g. YouTube) |
+| `tradepit-api` | Public HTTP gateway (`/health`, `/v1/chat/events`) |
+| `tradepit-chat` | Chat source adapters (`dummy` now; Discord/YouTube later) |
 | `tradepit-obs` | OBS WebSocket command bridge |
 
 Shared Python code lives in `src/tradepit/`. Process boundaries are Docker
 services named `tradepit-*`.
+
+## Chat sources
+
+`TRADEPIT_CHAT_SOURCE` selects the chat adapter:
+
+| Value | Status |
+|---|---|
+| `dummy` | Implemented — periodic synthetic `chat_event` POSTs |
+| `discord` | Reserved (env placeholders only) |
+| `youtube` | Reserved (env placeholders only) |
+
+Dummy path (current default):
+
+```text
+tradepit-chat (dummy) --POST /v1/chat/events--> tradepit-api --GET /v1/chat/events--> clients
+```
+
+Discord will later emit the same `chat_event` contract without changing the API
+surface.
 
 ## Contracts
 

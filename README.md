@@ -21,8 +21,8 @@ docker-compose.yml
 
 | サービス | 役割 |
 |---|---|
-| `tradepit-api` | HTTP / WebSocket ゲートウェイ（`/health` あり） |
-| `tradepit-chat` | チャット連携（例: YouTube） |
+| `tradepit-api` | HTTP ゲートウェイ（`/health`, `/v1/chat/events`） |
+| `tradepit-chat` | チャット連携（現在は `dummy`。将来 Discord / YouTube） |
 | `tradepit-obs` | OBS WebSocket アダプタ |
 
 ## 環境変数
@@ -35,7 +35,12 @@ docker-compose.yml
 | `TRADEPIT_LOG_LEVEL` | ログレベル（例: `INFO`） |
 | `TRADEPIT_HOST` | API バインドホスト |
 | `TRADEPIT_PORT` | API バインドポート |
-| `TRADEPIT_YOUTUBE_API_KEY` | YouTube Data API キー（任意） |
+| `TRADEPIT_CHAT_SOURCE` | チャット入力（`dummy` / `discord` / `youtube`。実装済みは `dummy`） |
+| `TRADEPIT_API_URL` | chat → api のベース URL |
+| `TRADEPIT_CHAT_INTERVAL_SEC` | ダミーイベント送信間隔（秒） |
+| `TRADEPIT_YOUTUBE_API_KEY` | YouTube Data API キー（将来用） |
+| `TRADEPIT_DISCORD_BOT_TOKEN` | Discord Bot Token（将来用） |
+| `TRADEPIT_DISCORD_CHANNEL_ID` | Discord チャンネル ID（将来用） |
 | `TRADEPIT_OBS_WS_URL` | OBS WebSocket URL |
 | `TRADEPIT_OBS_WS_PASSWORD` | OBS WebSocket パスワード（任意） |
 
@@ -53,14 +58,19 @@ cp .env.example .env   # 任意（秘密情報はコミットしない）
 docker compose up --build
 ```
 
-API のヘルスチェック: `http://127.0.0.1:8080/health`
-
-パッケージを直接動かす場合（uv）:
+または uv で API とダミー chat を別ターミナル起動:
 
 ```bash
 uv sync
-uv run tradepit api    # または chat / obs
-# あるいは: uv run python -m tradepit api
+uv run tradepit api
+uv run tradepit chat
+```
+
+確認:
+
+```bash
+curl http://127.0.0.1:8080/health
+curl http://127.0.0.1:8080/v1/chat/events
 ```
 
 ## 開発チェック

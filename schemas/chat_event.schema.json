@@ -23,7 +23,7 @@
     },
     "platform": {
       "type": "string",
-      "enum": ["youtube", "other"],
+      "enum": ["dummy", "discord", "youtube", "other"],
       "description": "Source chat platform."
     },
     "author": {

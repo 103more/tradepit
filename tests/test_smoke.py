@@ -11,3 +11,5 @@ def test_load_settings_defaults() -> None:
     settings = load_settings()
     assert settings.port == 8080
     assert settings.host
+    assert settings.chat_source == "dummy"
+    assert settings.api_url.startswith("http")
