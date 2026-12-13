@@ -1,7 +1,7 @@
 # Shared image for tradepit-* services (uv + non-root).
 FROM python:3.15-slim-trixie
 
-COPY --from=ghcr.io/astral-sh/uv:0.11.29 /uv /uvx /bin/
+COPY --from=ghcr.io/astral-sh/uv:0.13.13 /uv /uvx /bin/
 
 WORKDIR /app
 
