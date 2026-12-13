@@ -32,4 +32,5 @@ Copy the checklist from [`docs/specs/feature-template.md`](docs/specs/feature-te
 - Do not put vendor SDKs or private proprietary logic in `core/`
 - Service-to-service payloads must match a documented JSON schema
 - Do not merge “works on my machine” POCs to `main` without schema + tests when a boundary exists
-- Prefer composing existing contracts (`chat.event`, `obs.command`) over inventing hidden side channels
+- Prefer composing existing contracts (`obs.command`, and `chat.event` only for intentional chat producers) over hidden side channels
+- Discord license fetch and trade commands follow `tradepit-adapters.mdc` (not `chat.event`)

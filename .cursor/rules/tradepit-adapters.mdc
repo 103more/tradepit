@@ -1,28 +1,37 @@
 ---
-description: Chat and vendor adapter layout for TradePit integrations
+description: Vendor adapter layout aligned with TradePit product paths
 globs: ["src/tradepit/integrations/**", "src/tradepit/__main__.py"]
 alwaysApply: true
 ---
 
 # TradePit Adapter Rules
 
-## Chat sources
+Product paths: [`docs/specs/licensing-and-feature-gates.md`](docs/specs/licensing-and-feature-gates.md).
 
-- Entry: `tradepit chat` → `integrations/chat/run()`
-- Layout:
-  - `integrations/chat/` — dispatcher + `ChatSource` Protocol + `dummy`
-  - `integrations/discord/` — Discord vendor adapter only
-  - `integrations/youtube/` — YouTube vendor adapter only
-- Every source maps vendor payloads to `core.chat_event.ChatEvent` before POST `/v1/chat/events`
-- Do not put Discord/YouTube SDKs outside `integrations/<vendor>/`
+## Out of TradePit
+
+- Casual chat (雑談) is YouTube live chat displayed by わんコメ.
+- Do not add a default YouTube ingest adapter for on-stream chat.
+- Keep `integrations/youtube/` reserved until an explicit optional-adapter spec.
+
+## Discord (`integrations/discord/`)
+
+Two jobs. Neither becomes `chat.event`:
+
+1. **License** — read project channel ② and pass the token to `core` for verify. Do not enqueue OBS text or `POST /v1/chat/events` from that message.
+2. **Commands** — streamer's command channel maps to `obs.command` (or another documented trade contract) only while the license is valid. Restricted mode drops shared trade actions; own P&L stays allowed.
+
+Discord SDK imports stay inside `integrations/discord/` only.
+
+## `chat.event` producers
+
+- `integrations/chat/` + `ChatSource` is only for workers that intentionally emit `chat.event` (today: `dummy` smoke).
+- Do not send license posts or 雑談 through `/v1/chat/events`.
 
 ## OBS
 
-- Vendor WebSocket code stays in `integrations/obs/`
-- Consume via poll + ack (`POST /v1/obs/commands/ack`); do not rely on process-local `seen` alone
-- Prefer composing `obs.command` over new side channels
+- Vendor WebSocket code stays in `integrations/obs/`.
+- Consume via poll + ack (`POST /v1/obs/commands/ack`).
+- Prefer composing `obs.command` over new side channels.
 
-## Protocol
-
-Implement `ChatSource` from `integrations/chat/protocol.py` (`name`, blocking `run()`).
-Async vendor clients may use `asyncio` inside the adapter; emitted domain objects stay sync.
+Async vendor clients may run inside an adapter. Values passed into `core/` stay sync.

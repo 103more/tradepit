@@ -6,10 +6,11 @@ from typing import Protocol
 
 
 class ChatSource(Protocol):
-    """Blocking chat worker contract for `tradepit chat`.
+    """Blocking worker that intentionally emits `chat.event`.
 
-    Adapters may use asyncio internally, but the process entrypoint is sync
-    `run()` and must emit `core.chat_event.ChatEvent` over HTTP.
+    Use this for smoke producers such as `dummy`. Discord license fetch and
+    trade commands are not `ChatSource`s — see `tradepit-adapters` rules.
+    Adapters may use asyncio internally; `run()` stays sync.
     """
 
     name: str

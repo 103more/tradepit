@@ -68,15 +68,15 @@ services named `tradepit-*`.
 
 | Source | Status | Role |
 |---|---|---|
-| `dummy` | Implemented | Local smoke posts to `chat.event` |
-| Discord commands | Planned | Trade-share commands; **license-gated** |
-| Discord channel ② | Planned | Monthly license fetch only |
-| YouTube inside TradePit | Deferred | Default product uses わんコメ instead |
+| `dummy` (`ChatSource`) | Implemented | Smoke only — posts `chat.event` |
+| Discord commands | Planned | Trade-share → `obs.command`; **license-gated**; not `chat.event` |
+| Discord channel ② | Planned | Monthly license fetch + `core` verify only |
+| YouTube inside TradePit | Out of default product | 雑談 display is わんコメ |
 
-`TRADEPIT_CHAT_SOURCE` currently selects a single worker adapter. The accepted
-product model needs Discord license fetch + command listen without replacing
-わんコメ; implementation may split env/roles later without breaking
-`chat.event` / `obs.command` contracts.
+Adapter rules in `.cursor/rules/tradepit-adapters.mdc` match this table.
+`TRADEPIT_CHAT_SOURCE` still selects the smoke/chat worker (`dummy` today).
+License fetch and trade commands are Discord adapter duties, not extra
+`chat.event` sources.
 
 Dummy path (current default):
 

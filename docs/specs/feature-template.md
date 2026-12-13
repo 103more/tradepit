@@ -17,7 +17,7 @@ Create `docs/specs/<feature>.md` with:
 If the feature crosses a service or client boundary:
 
 - Add or update `schemas/<name>.schema.json`
-- Prefer extending existing contracts (`chat.event`, `obs.command`) when possible
+- Prefer extending existing contracts (`obs.command`; `chat.event` only for intentional chat producers) when possible
 
 ## 3. Core
 
@@ -38,9 +38,9 @@ Add `src/tradepit/core/<name>.py`:
 Only when talking to OBS, Discord, YouTube, etc.:
 
 - Put vendor code under `src/tradepit/integrations/<vendor>/`
-- Chat sources also register through `integrations/chat/` (`ChatSource` Protocol)
+- Follow `.cursor/rules/tradepit-adapters.mdc`: 雑談 stays on わんコメ; Discord license and trade commands are not `chat.event`; `ChatSource` is for intentional `chat.event` producers (dummy smoke)
 - Map core contracts to vendor APIs here
-- Follow `.cursor/rules/tradepit-adapters.mdc` and `tradepit-deps.mdc`
+- Follow `tradepit-deps.mdc`
 
 ## 6. Config
 
