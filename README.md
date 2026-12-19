@@ -162,6 +162,20 @@ TRADEPIT_CHAT_SOURCE=discord uv run tradepit chat
 
 トレードコマンド例（ライセンス有効時）: `!trade show Disclaimer` / `!trade hide Disclaimer` / `!trade text Board hello`
 
+### 銘柄マスタ生成（H14）
+
+JPX の東証上場銘柄一覧を CSV に書き出し、そのパスを渡します。ダウンロードした JPX ファイルはコミットしません。詳細は [docs/specs/stock-master-generation.md](docs/specs/stock-master-generation.md) を参照してください。
+
+```bash
+uv run python scripts/generate_stock_master.py --csv path/to/jpx.csv
+# 出力先を変える場合:
+uv run python scripts/generate_stock_master.py \
+  --csv path/to/jpx.csv \
+  --out content/stock_master.json
+```
+
+動作確認用の小さな CSV は `tests/fixtures/jpx_listed_issues_sample.csv` です。
+
 ## 開発チェック
 
 ```bash

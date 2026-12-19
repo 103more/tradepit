@@ -70,7 +70,7 @@ Gemini プロンプトの FastAPI / SQLite 単体アプリ構成は、**その�
 | H11 | チャット入力アダプタ | 決済コマンドの取り込み。**既定は Discord コマンド経路**（ライセンス済み）。YouTube 本文からの取り込みはオプション（わんコメ表示とは別） |
 | H12 | セッション／日付切替 | 当日リセット、配信開始時のクリア方針。詳細は [`settlement-session.md`](settlement-session.md) |
 | H13 | クールダウン・上限の設定化 | `TRADEPIT_*` で上下限・秒数を変更。詳細は [`settlement-limits.md`](settlement-limits.md) |
-| H14 | マスタ生成スクリプト | JPX CSV → `stock_master.json` |
+| H14 | マスタ生成スクリプト | JPX CSV → `stock_master.json`。詳細は [`stock-master-generation.md`](stock-master-generation.md) |
 | H15 | 自分の収支のみモード | ライセンス制限時: 共有ヒートマップ更新停止、自己報告用の別表示または手動のみ |
 
 ### P2 — 後回し
