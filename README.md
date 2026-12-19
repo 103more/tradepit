@@ -116,6 +116,7 @@ curl -X POST http://127.0.0.1:8080/v1/obs/commands/ack \
   -d "{\"ids\":[\"<command-id>\"]}"
 curl http://127.0.0.1:8080/v1/settlement/snapshot
 # 応答は session_date（TRADEPIT_SETTLEMENT_SESSION_TZ の暦日）と snapshot。日付が変わると snapshot は新しいセッション分だけになる。
+# ライセンス制限時は TRADEPIT_OPERATOR_DISPLAY_NAME と一致する本人分だけの集計になる。
 curl http://127.0.0.1:8080/v1/overlay/
 curl -X POST http://127.0.0.1:8080/v1/settlement/commands/parse \
   -H "Content-Type: application/json" \

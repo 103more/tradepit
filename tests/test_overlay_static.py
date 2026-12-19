@@ -89,6 +89,14 @@ def test_overlay_renders_snapshot_totals_from_poll_payload() -> None:
     assert "renderSnapshot(body.snapshot)" in js
 
 
+def test_overlay_documents_restricted_own_pnl_snapshot() -> None:
+    """H15: overlay still renders the API snapshot, which is own-P&L when restricted."""
+    js = (resolve_overlay_root() / "app.js").read_text(encoding="utf-8")
+    assert "/v1/settlement/snapshot" in js
+    assert "H15" in js
+    assert "operator-only own P&L" in js
+
+
 def test_overlay_index_links_styles_and_script() -> None:
     index = (resolve_overlay_root() / "index.html").read_text(encoding="utf-8")
     assert 'href="styles.css"' in index

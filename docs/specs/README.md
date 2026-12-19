@@ -15,6 +15,7 @@ honor belong in [`schemas/`](../../schemas/).
 | [settlement-session.md](settlement-session.md) | implemented | 決済セッションの暦日境界、日付切替、配信開始時はクリアしない |
 | [settlement-limits.md](settlement-limits.md) | implemented | 決済投稿の損益上下限とユーザー単位クールダウン（`TRADEPIT_*`） |
 | [stock-master-generation.md](stock-master-generation.md) | implemented | JPX CSV から `stock_master.json` を生成（H14） |
+| [own-pnl-only-mode.md](own-pnl-only-mode.md) | implemented | 制限モードで共有ヒートマップを止め、本人の自己収支だけ表示（H15） |
 | [obs-heatmap-overlay.md](obs-heatmap-overlay.md) | implemented | OBS ヒートマップ静的 UI とスナップショットポーリング |
 | [feature-template.md](feature-template.md) | template | Checklist for every new feature |
 | [http-errors.md](http-errors.md) | accepted | Standard API error JSON |

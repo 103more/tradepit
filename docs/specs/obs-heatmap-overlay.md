@@ -10,7 +10,8 @@ Gemini サンプル相当の **単一 HTML + Vanilla JS** オーバーレイを�
 
 - `overlay/` 静的ファイル（CDN なし）
 - `GET /v1/overlay/*` による API からの配信（stdlib HTTP）
-- 起動時および **定期** の `GET /v1/settlement/snapshot` 読み込み（同一オリジン相対 URL）。表示合計はアクティブセッションの `snapshot`（H12: [`settlement-session.md`](settlement-session.md)）
+- 起動時および **定期** の `GET /v1/settlement/snapshot` 読み込み（同一オリジン相対 URL）
+- 制限モード（H15）では同じポーリングのまま、API が返す本人分だけのスナップショットを描画する。表示合計はアクティブセッションの `snapshot`（H12: [`settlement-session.md`](settlement-session.md)）
 - 右サイドランキング・下部ティッカー・左ツリーマップ
 - ポーリング間隔: クエリ `?poll_sec=`（秒、1〜120、省略時 **3 秒**）
 

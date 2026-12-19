@@ -127,8 +127,12 @@ the same trade-share gate as `POST /v1/obs/commands`:
   settlement writes are rejected (fail-closed until the streamer sets their
   display name).
 
-`GET /v1/settlement/snapshot` stays readable; restricted mode reflects only
-commands that were allowed to persist (typically operator-only aggregation).
+`GET /v1/settlement/snapshot` stays readable. Restricted mode (H15) returns
+operator-only aggregation: commands whose `author` matches
+`TRADEPIT_OPERATOR_DISPLAY_NAME`. Shared rows already stored while the license
+was valid stay in the log but do not appear on the restricted snapshot or
+overlay. An empty operator display name yields an empty snapshot. Details:
+[`own-pnl-only-mode.md`](own-pnl-only-mode.md).
 
 ## Test plan
 

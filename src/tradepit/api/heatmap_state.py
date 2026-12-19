@@ -18,6 +18,7 @@ from tradepit.core.heatmap_aggregation import (
     HeatmapAggregator,
     HeatmapSnapshot,
 )
+from tradepit.core.own_pnl import commands_for_own_pnl
 from tradepit.core.settlement_command import SettlementCommand, SettlementCommandError
 from tradepit.core.settlement_session import SettlementSessionError
 from tradepit.core.stock_master import StockMaster, load_stock_master
@@ -149,6 +150,34 @@ def active_session_snapshot(store: SettlementLogStore) -> tuple[str, dict[str, A
         _sync_session_unlocked(store)
         snapshot = get_heatmap_aggregator().snapshot().to_dict()
         return store.session_date, snapshot
+
+
+def visible_session_snapshot(
+    store: SettlementLogStore,
+    *,
+    trade_share_allowed: bool,
+    operator_display_name: str,
+) -> tuple[str, dict[str, Any]]:
+    """Return the snapshot the overlay and GET clients should see (H15).
+
+    Licensed mode returns the shared session aggregation. Restricted mode
+    replays only the operator's commands. An empty operator name yields an
+    empty snapshot.
+    """
+    with _aggregator_lock:
+        _sync_session_unlocked(store)
+        if trade_share_allowed:
+            snapshot = get_heatmap_aggregator().snapshot().to_dict()
+            return store.session_date, snapshot
+        master = load_stock_master()
+        aggregator = HeatmapAggregator(master)
+        own_commands = commands_for_own_pnl(
+            store.iter_commands_for(store.session_date),
+            operator_display_name,
+        )
+        for command in own_commands:
+            aggregator.apply(command)
+        return store.session_date, aggregator.snapshot().to_dict()
 
 
 def apply_settlement_command(
