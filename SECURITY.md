@@ -23,4 +23,6 @@ We aim to acknowledge reports within 7 days and to share a remediation plan or s
 
 - Never commit secrets, API keys, or private endpoints into this public repository.
 - Configuration belongs in `.env` (local only). Use `.env.example` for empty placeholders.
+- Cloud Agents must receive Discord, OBS, and license runtime secrets only through Cloud Agents Secrets, never through git.
+- The license signing private key stays off Cloud Agents and out of the repository.
 - Integration adapters must stay loosely coupled; do not embed proprietary trading logic or private credentials.
