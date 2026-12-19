@@ -123,6 +123,49 @@ def test_load_settings_rejects_inverted_pnl_bounds(
         load_settings()
 
 
+_NON_FINITE_ENV_VALUES = (
+    "nan",
+    "inf",
+    "+inf",
+    "Infinity",
+    "+Infinity",
+    "1e309",
+    "-inf",
+    "-Infinity",
+    "-1e309",
+)
+
+
+@pytest.mark.parametrize("value", _NON_FINITE_ENV_VALUES)
+def test_load_settings_rejects_non_finite_cooldown(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.setenv("TRADEPIT_SETTLEMENT_COOLDOWN_SEC", value)
+    with pytest.raises((SettlementLimitError, ValueError)):
+        load_settings()
+
+
+@pytest.mark.parametrize(
+    "name",
+    ("TRADEPIT_SETTLEMENT_PNL_MIN", "TRADEPIT_SETTLEMENT_PNL_MAX"),
+)
+@pytest.mark.parametrize("value", _NON_FINITE_ENV_VALUES)
+def test_load_settings_rejects_non_finite_pnl_bounds(
+    monkeypatch: pytest.MonkeyPatch, name: str, value: str
+) -> None:
+    monkeypatch.setenv(name, value)
+    with pytest.raises((SettlementLimitError, ValueError)):
+        load_settings()
+
+
+def test_load_settings_rejects_non_numeric_cooldown(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("TRADEPIT_SETTLEMENT_COOLDOWN_SEC", "not-a-number")
+    with pytest.raises(ValueError):
+        load_settings()
+
+
 def test_default_pnl_limit_rejects_over_max(db_path: Path) -> None:
     server, base = _start_api(db_path)
     try:

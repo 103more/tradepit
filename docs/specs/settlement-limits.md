@@ -28,7 +28,7 @@ Status: **implemented**
 | `TRADEPIT_SETTLEMENT_PNL_MAX` | 1 投稿あたり損益の上限（整数円）。空なら `500000` |
 | `TRADEPIT_SETTLEMENT_COOLDOWN_SEC` | 同一 `author` の `buy` / `sell` 間隔（秒）。空なら `5`。`0` でクールダウンなし |
 
-`PNL_MIN` が `PNL_MAX` より大きい、またはクールダウンが負、または数値でない場合は API 起動時に失敗する。
+`PNL_MIN` が `PNL_MAX` より大きい、またはクールダウンが負、または数値でない場合は API 起動時に失敗する。クールダウンの `nan` / `inf` / `Infinity` / `1e309` など非有限値も起動時に拒否する。`PNL_MIN` / `PNL_MAX` は整数として読むため、同じ非有限トークンも起動時に失敗する。
 
 ## 振る舞い
 

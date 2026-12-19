@@ -41,6 +41,15 @@ def test_validate_cooldown_config_rejects_negative() -> None:
         validate_cooldown_config(-0.1)
 
 
+@pytest.mark.parametrize(
+    "cooldown_sec",
+    [float("nan"), float("inf"), float("-inf")],
+)
+def test_validate_cooldown_config_rejects_non_finite(cooldown_sec: float) -> None:
+    with pytest.raises(SettlementLimitError, match="finite"):
+        validate_cooldown_config(cooldown_sec)
+
+
 def test_cooldown_remaining_counts_down() -> None:
     assert cooldown_remaining_sec(0.0, 5.0) == 5.0
     assert cooldown_remaining_sec(2.0, 5.0) == 3.0

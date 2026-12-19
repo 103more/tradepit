@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 DEFAULT_PNL_MIN = -500_000
 DEFAULT_PNL_MAX = 500_000
 DEFAULT_COOLDOWN_SEC = 5.0
@@ -18,7 +20,9 @@ def validate_pnl_bound_config(pnl_min: int, pnl_max: int) -> None:
 
 
 def validate_cooldown_config(cooldown_sec: float) -> None:
-    """Reject a negative cooldown."""
+    """Reject a negative or non-finite cooldown."""
+    if not math.isfinite(cooldown_sec):
+        raise SettlementLimitError("cooldown_sec must be a finite number")
     if cooldown_sec < 0:
         raise SettlementLimitError("cooldown_sec must be greater than or equal to 0")
 
