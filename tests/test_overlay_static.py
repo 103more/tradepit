@@ -87,3 +87,18 @@ def test_overlay_index_links_styles_and_script() -> None:
     assert 'src="app.js"' in index
     css = (resolve_overlay_root() / "styles.css").read_text(encoding="utf-8")
     assert "1920" in css
+
+
+def test_overlay_demo_controls_post_existing_parse_route() -> None:
+    """H9: demo UI is opt-in and posts through the existing settlement parse API."""
+    root = resolve_overlay_root()
+    index = (root / "index.html").read_text(encoding="utf-8")
+    js = (root / "app.js").read_text(encoding="utf-8")
+    assert 'id="demo-panel"' in index
+    assert "hidden" in index
+    assert 'id="demo-author"' in index
+    assert 'id="demo-text"' in index
+    assert "/v1/settlement/commands/parse" in js
+    assert "demo" in js
+    assert "chat/events" not in js
+    assert "chat.event" not in js

@@ -35,6 +35,33 @@
       <footer id="ticker-bar" aria-label="直近決済ログ">
         <div id="ticker-track"></div>
       </footer>
+      <aside id="demo-panel" class="demo-panel" hidden aria-label="テスト投稿">
+        <div class="panel-title">テスト投稿（チャット不要）</div>
+        <p class="demo-help">
+          既存の <code>POST /v1/settlement/commands/parse</code> に送ります。ライセンス制限時は共有投稿が拒否され、配信者本人の表示名だけが通ります。
+        </p>
+        <label class="demo-field">
+          投稿者
+          <input id="demo-author" type="text" value="demo" maxlength="64" autocomplete="off" />
+        </label>
+        <label class="demo-field">
+          コマンド
+          <input
+            id="demo-text"
+            type="text"
+            value="!buy 7203 1000"
+            maxlength="64"
+            autocomplete="off"
+          />
+        </label>
+        <div class="demo-actions">
+          <button type="button" id="demo-submit">投稿</button>
+          <button type="button" data-demo-text="!buy 7203 1000">買 7203</button>
+          <button type="button" data-demo-text="!sell 9984 -200">売 9984</button>
+          <button type="button" data-demo-text="!undo">取消</button>
+        </div>
+        <div id="demo-status" class="demo-status" role="status"></div>
+      </aside>
     </div>
     <script src="app.js"></script>
   </body>

@@ -1,4 +1,4 @@
-# OBS セクターヒートマップ オーバーレイ（H7）
+# OBS セクターヒートマップ オーバーレイ（H7 / H8 / H9）
 
 1920×1080・透過背景のブラウザソース用 HTML です。CDN は使いません（`index.html` + `app.js` + `styles.css` のみ）。
 
@@ -26,10 +26,42 @@
 | クエリ | 意味 |
 |---|---|
 | `poll_sec` | ポーリング間隔（秒）。1〜120。省略時は **3** |
+| `demo` | `1` / `true` / `yes` のときテスト投稿パネルを表示。OBS 本番 URL では付けない |
 
 例: `http://127.0.0.1:8080/v1/overlay/?poll_sec=5`
 
 API に初回だけ繋がらない場合（`file://` プレビューなど）は内蔵デモデータを表示します。以降のポーリング失敗時は直前の成功表示を維持します。WebSocket プッシュは将来のバックログ（H17）です。
+
+## テスト投稿（H9・チャット不要）
+
+Discord / YouTube チャットなしで決済を投入できます。新しい隠し経路は使わず、既存の決済 API を呼びます。テスト投稿は `chat.event` を経由しません。
+
+ライセンス連動は H6 と同じです。
+
+- `trade_share_allowed` が true → 任意の `author` で共有集計に載る
+- 制限モード → `author` が `TRADEPIT_OPERATOR_DISPLAY_NAME` と一致するときだけ保存。それ以外は `403` / `trade_share_restricted`
+- 制限モードで表示名が空 → すべての書き込みを拒否
+
+### API
+
+```bash
+uv run tradepit api
+# ライセンス有効、または author を TRADEPIT_OPERATOR_DISPLAY_NAME に合わせる
+curl -X POST http://127.0.0.1:8080/v1/settlement/commands/parse \
+  -H "Content-Type: application/json" \
+  -d "{\"text\":\"!buy 7203 1000\",\"author\":\"demo\"}"
+curl -s http://127.0.0.1:8080/v1/settlement/snapshot
+```
+
+JSON 契約で送る場合は `POST /v1/settlement/commands` も使えます。
+
+### オーバーレイのボタン
+
+ブラウザで次を開きます（OBS 本番ソースには使わない）。
+
+`http://127.0.0.1:8080/v1/overlay/?demo=1`
+
+パネルから `!buy` / `!sell` / `!undo` を送ると、ポーリングなしでも直後のスナップショットでツリーマップ・ランキング・ティッカーが更新されます。制限モードではステータスに `trade_share_restricted` が出ます。
 
 ## ローカル確認（API あり）
 
