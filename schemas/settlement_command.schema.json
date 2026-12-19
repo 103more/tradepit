@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tradepit.local/schemas/settlement_command.schema.json",
+  "title": "TradePitSettlementCommand",
+  "description": "Normalized settlement command (!buy / !sell / !undo) exchanged between chat adapters and tradepit-api.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "id", "timestamp", "author", "action"],
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "settlement.command"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Opaque unique command id for idempotency."
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 UTC timestamp when the command was observed."
+    },
+    "author": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Chat author display name (per-user undo scope)."
+    },
+    "action": {
+      "type": "string",
+      "enum": ["buy", "sell", "undo"],
+      "description": "Settlement verb parsed from !buy, !sell, or !undo."
+    },
+    "symbol": {
+      "type": "string",
+      "pattern": "^[0-9]{4}$",
+      "description": "Four-digit TSE security code (buy/sell only)."
+    },
+    "pnl": {
+      "type": "integer",
+      "description": "Realized P&L in yen for the closed leg (buy/sell only)."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "action": { "enum": ["buy", "sell"] } },
+        "required": ["action"]
+      },
+      "then": { "required": ["symbol", "pnl"] }
+    },
+    {
+      "if": {
+        "properties": { "action": { "const": "undo" } },
+        "required": ["action"]
+      },
+      "then": {
+        "not": {
+          "anyOf": [{ "required": ["symbol"] }, { "required": ["pnl"] }]
+        }
+      }
+    }
+  ]
+}
