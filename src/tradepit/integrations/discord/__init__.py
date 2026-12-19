@@ -1,4 +1,4 @@
-"""Discord adapter: license fetch from channel ② + trade commands."""
+"""Discord adapter: license fetch from channel ② + trade/settlement commands."""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ def _push_license_status(api_url: str, payload: dict[str, object]) -> None:
 
 
 def run(settings: Settings | None = None) -> None:
-    """Refresh license and poll trade commands until interrupted."""
+    """Refresh license and poll trade/settlement commands until interrupted."""
     cfg = settings or load_settings()
     configure_logging(cfg.log_level)
     logger.info(
@@ -69,6 +69,7 @@ def run(settings: Settings | None = None) -> None:
                 api_url=cfg.api_url,
                 license_status=status,
                 seen_ids=seen_ids,
+                operator_display_name=cfg.operator_display_name,
             )
             if len(seen_ids) > 500:
                 seen_ids = set(sorted(seen_ids)[-200:])
