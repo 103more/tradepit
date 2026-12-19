@@ -72,6 +72,15 @@ def test_api_serves_overlay_js(overlay_server: str) -> None:
     assert content_type and "javascript" in content_type
 
 
+def test_overlay_app_polls_snapshot_on_interval() -> None:
+    """H8: overlay JS schedules periodic snapshot fetches (OBS reload not required)."""
+    js = (resolve_overlay_root() / "app.js").read_text(encoding="utf-8")
+    assert "poll_sec" in js
+    assert "setInterval" in js
+    assert "/v1/settlement/snapshot" in js
+    assert "allowDemoFallback" in js
+
+
 def test_overlay_index_links_styles_and_script() -> None:
     index = (resolve_overlay_root() / "index.html").read_text(encoding="utf-8")
     assert 'href="styles.css"' in index

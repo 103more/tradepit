@@ -1,11 +1,14 @@
 /**
- * TradePit sector heatmap OBS overlay (H7).
- * H8 will add interval polling / WebSocket push; this build loads one snapshot on start.
+ * TradePit sector heatmap OBS overlay (H7 layout, H8 live polling).
+ * Polls GET /v1/settlement/snapshot on an interval (WebSocket is backlog H17).
  */
 (function () {
   "use strict";
 
   const LAYOUT = { width: 1460, height: 898 };
+  const DEFAULT_POLL_SEC = 3;
+  const MIN_POLL_SEC = 1;
+  const MAX_POLL_SEC = 120;
   const COLOR_POS = { r: 238, g: 16, b: 16 };
   const COLOR_NEG = { r: 48, g: 160, b: 48 };
   const COLOR_NEUTRAL = { r: 120, g: 120, b: 120 };
@@ -430,17 +433,46 @@
     renderTicker(snapshot);
   }
 
-  async function loadSnapshot() {
+  function parsePollIntervalMs() {
+    const params = new URLSearchParams(window.location.search);
+    const raw = params.get("poll_sec");
+    if (raw == null || raw === "") {
+      return DEFAULT_POLL_SEC * 1000;
+    }
+    const sec = Number(raw);
+    if (!Number.isFinite(sec)) {
+      return DEFAULT_POLL_SEC * 1000;
+    }
+    const clamped = Math.min(MAX_POLL_SEC, Math.max(MIN_POLL_SEC, sec));
+    return clamped * 1000;
+  }
+
+  /** @type {object | null} */
+  let lastGoodSnapshot = null;
+
+  async function fetchSnapshot({ allowDemoFallback }) {
     try {
       const response = await fetch(SNAPSHOT_URL, { cache: "no-store" });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const body = await response.json();
       if (!body || !body.snapshot) throw new Error("missing snapshot");
+      lastGoodSnapshot = body.snapshot;
       renderSnapshot(body.snapshot);
     } catch (_err) {
-      renderSnapshot(DEMO_SNAPSHOT);
+      if (allowDemoFallback && lastGoodSnapshot == null) {
+        renderSnapshot(DEMO_SNAPSHOT);
+      }
     }
   }
 
-  loadSnapshot();
+  function startLiveUpdates() {
+    void fetchSnapshot({ allowDemoFallback: true });
+    const intervalMs = parsePollIntervalMs();
+    window.setInterval(
+      () => void fetchSnapshot({ allowDemoFallback: false }),
+      intervalMs
+    );
+  }
+
+  startLiveUpdates();
 })();
