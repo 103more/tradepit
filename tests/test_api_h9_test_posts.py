@@ -143,7 +143,7 @@ def _assert_overlay_fields(snapshot: dict) -> None:
     assert snapshot["sectors"]
     assert snapshot["groups"]
     assert snapshot["recent_ticker"]
-    ticker = snapshot["recent_ticker"][-1]
+    ticker = snapshot["recent_ticker"][0]
     assert ticker["author"]
     assert ticker["symbol"]
     assert "pnl" in ticker
@@ -215,4 +215,4 @@ def test_restricted_operator_test_post_updates_snapshot(restricted_api: str) -> 
     assert status == 201
     _assert_overlay_fields(body["snapshot"])
     assert body["snapshot"]["grand_total_pnl"] == 1500
-    assert body["snapshot"]["recent_ticker"][-1]["author"] == OPERATOR
+    assert body["snapshot"]["recent_ticker"][0]["author"] == OPERATOR

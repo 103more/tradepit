@@ -102,3 +102,5 @@ def test_overlay_demo_controls_post_existing_parse_route() -> None:
     assert "demo" in js
     assert "chat/events" not in js
     assert "chat.event" not in js
+    assert "authorEl.textContent" in js
+    assert "span.innerHTML" not in js

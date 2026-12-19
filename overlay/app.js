@@ -404,7 +404,7 @@
   }
 
   function renderTicker(snapshot) {
-    tickerTrackEl.innerHTML = "";
+    tickerTrackEl.replaceChildren();
     const items = snapshot.recent_ticker || [];
     if (!items.length) {
       tickerTrackEl.classList.add("paused");
@@ -419,12 +419,18 @@
     for (const row of doubled) {
       const span = document.createElement("span");
       span.className = "ticker-item";
-      const actionCls =
-        row.action === "buy" ? "action-buy" : row.action === "sell" ? "action-sell" : "";
-      span.innerHTML = `<span class="${actionCls}">${actionLabel(row.action)}</span>` +
-        `<span>@${row.author}</span>` +
-        `<span>${row.symbol} ${row.name}</span>` +
-        `<span class="pnl ${pnlClass(row.pnl)}">${formatPnl(row.pnl)}</span>`;
+      const actionEl = document.createElement("span");
+      if (row.action === "buy") actionEl.className = "action-buy";
+      if (row.action === "sell") actionEl.className = "action-sell";
+      actionEl.textContent = actionLabel(row.action);
+      const authorEl = document.createElement("span");
+      authorEl.textContent = `@${row.author || ""}`;
+      const symbolEl = document.createElement("span");
+      symbolEl.textContent = `${row.symbol || ""} ${row.name || ""}`.trim();
+      const pnlEl = document.createElement("span");
+      pnlEl.className = `pnl ${pnlClass(row.pnl)}`;
+      pnlEl.textContent = formatPnl(row.pnl);
+      span.append(actionEl, authorEl, symbolEl, pnlEl);
       tickerTrackEl.appendChild(span);
     }
   }
