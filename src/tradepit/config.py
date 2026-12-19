@@ -37,6 +37,7 @@ class Settings:
     disclaimer_path: str
     settlement_db_path: str
     settlement_session_tz: str
+    operator_display_name: str
 
 
 def load_settings() -> Settings:
@@ -66,4 +67,5 @@ def load_settings() -> Settings:
         settlement_db_path=_env("TRADEPIT_SETTLEMENT_DB_PATH")
         or "var/settlement/session.sqlite",
         settlement_session_tz=_env("TRADEPIT_SETTLEMENT_SESSION_TZ") or "Asia/Tokyo",
+        operator_display_name=_env("TRADEPIT_OPERATOR_DISPLAY_NAME"),
     )

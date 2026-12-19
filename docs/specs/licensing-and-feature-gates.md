@@ -114,6 +114,22 @@ guilds cleanly.
 - Using channel ② messages as on-stream chat.event content
 - Fetching YouTube chat inside TradePit for the default product path
 
+## Settlement API (H6)
+
+`POST /v1/settlement/commands` and `POST /v1/settlement/commands/parse` follow
+the same trade-share gate as `POST /v1/obs/commands`:
+
+- `trade_share_allowed` **true** → any valid `author` may persist.
+- **Restricted** → only commands whose `author` exactly matches
+  `TRADEPIT_OPERATOR_DISPLAY_NAME` (after strip) are stored; others return
+  `403` with `trade_share_restricted`.
+- If `TRADEPIT_OPERATOR_DISPLAY_NAME` is empty in restricted mode, **all**
+  settlement writes are rejected (fail-closed until the streamer sets their
+  display name).
+
+`GET /v1/settlement/snapshot` stays readable; restricted mode reflects only
+commands that were allowed to persist (typically operator-only aggregation).
+
 ## Test plan
 
 - Valid signed current-month token → trade-share routes/adapters enabled
