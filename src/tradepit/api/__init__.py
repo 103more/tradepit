@@ -10,8 +10,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import urlparse
 
+from tradepit.api.heatmap_state import (
+    apply_settlement_command,
+    heatmap_snapshot_dict,
+    init_heatmap_aggregator,
+    reset_heatmap_aggregator_for_tests,
+)
 from tradepit.api.settlement_store import (
     SettlementLogStore,
+    SettlementStoreError,
     open_sqlite_settlement_store,
 )
 from tradepit.config import Settings, load_settings
@@ -24,9 +31,17 @@ from tradepit.core.disclaimer import (
     load_disclaimer,
     resolve_disclaimer_path,
 )
+from tradepit.core.heatmap_aggregation import HeatmapAggregationError, HeatmapSnapshot
 from tradepit.core.http_error import http_error
 from tradepit.core.license import LicenseStatus, evaluate_license
 from tradepit.core.obs_command import ObsCommand, ObsCommandError, obs_command_from_dict
+from tradepit.core.settlement_command import (
+    SettlementCommand,
+    SettlementCommandError,
+    make_settlement_command,
+    parse_settlement_command,
+    settlement_command_from_dict,
+)
 from tradepit.logging_config import configure_logging
 
 logger = logging.getLogger("tradepit.api")
@@ -80,6 +95,7 @@ def get_settlement_store() -> SettlementLogStore:
 def reset_settlement_store_for_tests() -> None:
     """Close and clear the settlement store (tests only)."""
     global _settlement_store
+    reset_heatmap_aggregator_for_tests()
     with _settlement_store_lock:
         if _settlement_store is not None:
             _settlement_store.close()
@@ -150,6 +166,11 @@ def clear_obs_commands() -> None:
         _obs_commands.clear()
 
 
+def _persist_settlement(command: SettlementCommand) -> tuple[bool, HeatmapSnapshot]:
+    store = get_settlement_store()
+    return apply_settlement_command(command, store)
+
+
 def reset_settings_cache() -> None:
     """Reset cached settings (tests only)."""
     global _settings
@@ -200,6 +221,9 @@ class TradePitAPIHandler(BaseHTTPRequestHandler):
         if path == "/v1/disclaimer":
             self._handle_get_disclaimer()
             return
+        if path == "/v1/settlement/snapshot":
+            self._handle_get_settlement_snapshot()
+            return
         self._send_json(404, http_error("not_found"))
 
     def do_POST(self) -> None:
@@ -221,6 +245,12 @@ class TradePitAPIHandler(BaseHTTPRequestHandler):
             return
         if path == "/v1/license":
             self._handle_post_license_status()
+            return
+        if path == "/v1/settlement/commands":
+            self._handle_post_settlement_command()
+            return
+        if path == "/v1/settlement/commands/parse":
+            self._handle_post_settlement_command_parse()
             return
         self._send_json(404, http_error("not_found"))
 
@@ -387,6 +417,117 @@ class TradePitAPIHandler(BaseHTTPRequestHandler):
         set_license_status(status)
         self._send_json(200, status.to_dict())
 
+    def _handle_get_settlement_snapshot(self) -> None:
+        try:
+            snapshot = heatmap_snapshot_dict()
+        except RuntimeError:
+            self._send_json(503, http_error("settlement_unavailable"))
+            return
+        self._send_json(200, {"snapshot": snapshot})
+
+    def _handle_post_settlement_command(self) -> None:
+        try:
+            data = self._read_json_body()
+            command = settlement_command_from_dict(data)
+        except UnicodeDecodeError, json.JSONDecodeError:
+            self._send_json(400, http_error("invalid_json"))
+            return
+        except SettlementCommandError as exc:
+            self._send_json(400, http_error("invalid_settlement_command", str(exc)))
+            return
+
+        try:
+            stored, snapshot = _persist_settlement(command)
+        except RuntimeError:
+            self._send_json(503, http_error("settlement_unavailable"))
+            return
+        except HeatmapAggregationError as exc:
+            self._send_json(400, http_error("invalid_settlement_command", str(exc)))
+            return
+        except SettlementStoreError as exc:
+            self._send_json(500, http_error("settlement_store_error", str(exc)))
+            return
+
+        status = 201 if stored else 200
+        self._send_json(
+            status,
+            {
+                "command": command.to_dict(),
+                "stored": stored,
+                "snapshot": snapshot.to_dict(),
+            },
+        )
+
+    def _handle_post_settlement_command_parse(self) -> None:
+        try:
+            data = self._read_json_body()
+        except UnicodeDecodeError, json.JSONDecodeError:
+            self._send_json(400, http_error("invalid_json"))
+            return
+        if not isinstance(data, dict):
+            self._send_json(
+                400,
+                http_error("invalid_settlement_command", "body must be object"),
+            )
+            return
+        text = data.get("text")
+        author = data.get("author")
+        if not isinstance(text, str) or not text.strip():
+            detail = "text must be a non-empty string"
+            self._send_json(400, http_error("invalid_settlement_command", detail))
+            return
+        if not isinstance(author, str) or not author.strip():
+            detail = "author must be a non-empty string"
+            self._send_json(400, http_error("invalid_settlement_command", detail))
+            return
+        command_id = data.get("id")
+        timestamp = data.get("timestamp")
+        if command_id is not None and (
+            not isinstance(command_id, str) or not command_id
+        ):
+            detail = "id must be a non-empty string"
+            self._send_json(400, http_error("invalid_settlement_command", detail))
+            return
+        if timestamp is not None and (not isinstance(timestamp, str) or not timestamp):
+            detail = "timestamp must be a non-empty string"
+            self._send_json(400, http_error("invalid_settlement_command", detail))
+            return
+        try:
+            parsed = parse_settlement_command(text)
+            command = make_settlement_command(
+                parsed.action,
+                author=author.strip(),
+                symbol=parsed.symbol,
+                pnl=parsed.pnl,
+                command_id=command_id if isinstance(command_id, str) else None,
+                timestamp=timestamp if isinstance(timestamp, str) else None,
+            )
+        except SettlementCommandError as exc:
+            self._send_json(400, http_error("invalid_settlement_command", str(exc)))
+            return
+
+        try:
+            stored, snapshot = _persist_settlement(command)
+        except RuntimeError:
+            self._send_json(503, http_error("settlement_unavailable"))
+            return
+        except HeatmapAggregationError as exc:
+            self._send_json(400, http_error("invalid_settlement_command", str(exc)))
+            return
+        except SettlementStoreError as exc:
+            self._send_json(500, http_error("settlement_store_error", str(exc)))
+            return
+
+        status = 201 if stored else 200
+        self._send_json(
+            status,
+            {
+                "command": command.to_dict(),
+                "stored": stored,
+                "snapshot": snapshot.to_dict(),
+            },
+        )
+
     def _handle_obs_ack(self) -> None:
         try:
             data = self._read_json_body()
@@ -438,7 +579,8 @@ def run() -> None:
         status.reason,
         status.trade_share_allowed,
     )
-    init_settlement_store(settings)
+    store = init_settlement_store(settings)
+    init_heatmap_aggregator(store)
     server = ThreadingHTTPServer((settings.host, settings.port), TradePitAPIHandler)
     logger.info(
         "listening on %s:%s (env=%s, chat_source=%s)",
