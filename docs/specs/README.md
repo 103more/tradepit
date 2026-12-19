@@ -14,6 +14,7 @@ honor belong in [`schemas/`](../../schemas/).
 | [sector-heatmap-features.md](sector-heatmap-features.md) | backlog | 5分野ヒートマップの機能一覧（メイン配信） |
 | [settlement-session.md](settlement-session.md) | implemented | 決済セッションの暦日境界、日付切替、配信開始時はクリアしない |
 | [settlement-limits.md](settlement-limits.md) | implemented | 決済投稿の損益上下限とユーザー単位クールダウン（`TRADEPIT_*`） |
+| [stock-master-generation.md](stock-master-generation.md) | implemented | JPX CSV から `stock_master.json` を生成（H14） |
 | [obs-heatmap-overlay.md](obs-heatmap-overlay.md) | implemented | OBS ヒートマップ静的 UI とスナップショットポーリング |
 | [feature-template.md](feature-template.md) | template | Checklist for every new feature |
 | [http-errors.md](http-errors.md) | accepted | Standard API error JSON |

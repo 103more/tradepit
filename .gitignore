@@ -232,4 +232,8 @@ logs/
 scripts/.license_private_key.pem
 *.license_private_key.pem
 .tradepit_license_cache
+# Operator-supplied JPX listed-issue downloads (do not commit)
+/data_j.csv
+/data_j.xls
+/data_j.xlsx
 
