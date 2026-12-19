@@ -1,6 +1,7 @@
 /**
  * TradePit sector heatmap OBS overlay (H7 layout, H8 live polling, H9 demo posts).
  * Polls GET /v1/settlement/snapshot on an interval (WebSocket is backlog H17).
+ * Restricted license mode (H15): the API snapshot is operator-only own P&L.
  * Demo posts use POST /v1/settlement/commands/parse when ?demo=1 is set.
  */
 (function () {

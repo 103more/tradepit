@@ -13,10 +13,10 @@ from urllib.parse import urlparse
 from tradepit.api.heatmap_state import (
     SESSION_SYNC_ERRORS,
     SettlementSessionSyncError,
-    active_session_snapshot,
     apply_settlement_command,
     init_heatmap_aggregator,
     reset_heatmap_aggregator_for_tests,
+    visible_session_snapshot,
 )
 from tradepit.api.overlay_static import (
     content_type_for,
@@ -44,7 +44,7 @@ from tradepit.core.disclaimer import (
     load_disclaimer,
     resolve_disclaimer_path,
 )
-from tradepit.core.heatmap_aggregation import HeatmapAggregationError, HeatmapSnapshot
+from tradepit.core.heatmap_aggregation import HeatmapAggregationError
 from tradepit.core.http_error import http_error
 from tradepit.core.license import LicenseStatus, evaluate_license
 from tradepit.core.obs_command import ObsCommand, ObsCommandError, obs_command_from_dict
@@ -179,14 +179,28 @@ def clear_obs_commands() -> None:
         _obs_commands.clear()
 
 
-def _persist_settlement(command: SettlementCommand) -> tuple[bool, HeatmapSnapshot]:
+def _visible_snapshot() -> tuple[str, dict[str, Any]]:
+    """Session snapshot filtered for the current license mode (H15)."""
     store = get_settlement_store()
     settings = _get_settings()
-    return apply_settlement_command(
+    status = get_license_status()
+    return visible_session_snapshot(
+        store,
+        trade_share_allowed=status.trade_share_allowed,
+        operator_display_name=settings.operator_display_name,
+    )
+
+
+def _persist_settlement(command: SettlementCommand) -> tuple[bool, dict[str, Any]]:
+    store = get_settlement_store()
+    settings = _get_settings()
+    stored, _snapshot = apply_settlement_command(
         command,
         store,
         cooldown_sec=settings.settlement_cooldown_sec,
     )
+    _session_date, snapshot = _visible_snapshot()
+    return stored, snapshot
 
 
 def reset_settings_cache() -> None:
@@ -440,8 +454,7 @@ class TradePitAPIHandler(BaseHTTPRequestHandler):
 
     def _handle_get_settlement_snapshot(self) -> None:
         try:
-            store = get_settlement_store()
-            session_date, snapshot = active_session_snapshot(store)
+            session_date, snapshot = _visible_snapshot()
         except (SettlementSessionSyncError, *SESSION_SYNC_ERRORS):
             self._send_json(503, http_error("settlement_unavailable"))
             return
@@ -511,7 +524,7 @@ class TradePitAPIHandler(BaseHTTPRequestHandler):
             {
                 "command": command.to_dict(),
                 "stored": stored,
-                "snapshot": snapshot.to_dict(),
+                "snapshot": snapshot,
             },
         )
 
@@ -598,7 +611,7 @@ class TradePitAPIHandler(BaseHTTPRequestHandler):
             {
                 "command": command.to_dict(),
                 "stored": stored,
-                "snapshot": snapshot.to_dict(),
+                "snapshot": snapshot,
             },
         )
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 from tradepit.config import Settings
 from tradepit.core.http_error import http_error
 from tradepit.core.license import LicenseStatus
+from tradepit.core.own_pnl import operator_author_matches
 
 
 def settlement_share_error(status: LicenseStatus) -> dict[str, str]:
@@ -17,10 +18,7 @@ def settlement_share_error(status: LicenseStatus) -> dict[str, str]:
 
 def is_operator_settlement_author(author: str, settings: Settings) -> bool:
     """True when author matches the configured streamer display name."""
-    operator = settings.operator_display_name.strip()
-    if not operator:
-        return False
-    return author.strip() == operator
+    return operator_author_matches(author, settings.operator_display_name)
 
 
 def settlement_write_blocked(
