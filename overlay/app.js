@@ -1,6 +1,7 @@
 /**
- * TradePit sector heatmap OBS overlay (H7 layout, H8 live polling).
+ * TradePit sector heatmap OBS overlay (H7 layout, H8 live polling, H9 demo posts).
  * Polls GET /v1/settlement/snapshot on an interval (WebSocket is backlog H17).
+ * Demo posts use POST /v1/settlement/commands/parse when ?demo=1 is set.
  */
 (function () {
   "use strict";
@@ -13,6 +14,8 @@
   const COLOR_NEG = { r: 48, g: 160, b: 48 };
   const COLOR_NEUTRAL = { r: 120, g: 120, b: 120 };
   const SNAPSHOT_URL = "/v1/settlement/snapshot";
+  const PARSE_URL = "/v1/settlement/commands/parse";
+  const LICENSE_URL = "/v1/license";
 
   /** Placeholder snapshot for file:// preview and API-offline layout checks. */
   const DEMO_SNAPSHOT = {
@@ -401,7 +404,7 @@
   }
 
   function renderTicker(snapshot) {
-    tickerTrackEl.innerHTML = "";
+    tickerTrackEl.replaceChildren();
     const items = snapshot.recent_ticker || [];
     if (!items.length) {
       tickerTrackEl.classList.add("paused");
@@ -416,12 +419,18 @@
     for (const row of doubled) {
       const span = document.createElement("span");
       span.className = "ticker-item";
-      const actionCls =
-        row.action === "buy" ? "action-buy" : row.action === "sell" ? "action-sell" : "";
-      span.innerHTML = `<span class="${actionCls}">${actionLabel(row.action)}</span>` +
-        `<span>@${row.author}</span>` +
-        `<span>${row.symbol} ${row.name}</span>` +
-        `<span class="pnl ${pnlClass(row.pnl)}">${formatPnl(row.pnl)}</span>`;
+      const actionEl = document.createElement("span");
+      if (row.action === "buy") actionEl.className = "action-buy";
+      if (row.action === "sell") actionEl.className = "action-sell";
+      actionEl.textContent = actionLabel(row.action);
+      const authorEl = document.createElement("span");
+      authorEl.textContent = `@${row.author || ""}`;
+      const symbolEl = document.createElement("span");
+      symbolEl.textContent = `${row.symbol || ""} ${row.name || ""}`.trim();
+      const pnlEl = document.createElement("span");
+      pnlEl.className = `pnl ${pnlClass(row.pnl)}`;
+      pnlEl.textContent = formatPnl(row.pnl);
+      span.append(actionEl, authorEl, symbolEl, pnlEl);
       tickerTrackEl.appendChild(span);
     }
   }
@@ -474,5 +483,98 @@
     );
   }
 
+  function isDemoMode() {
+    const params = new URLSearchParams(window.location.search);
+    const raw = (params.get("demo") || "").trim().toLowerCase();
+    return raw === "1" || raw === "true" || raw === "yes";
+  }
+
+  function setDemoStatus(el, message, kind) {
+    el.textContent = message;
+    el.className = "demo-status" + (kind ? ` ${kind}` : "");
+  }
+
+  async function refreshLicenseHint(statusEl) {
+    try {
+      const response = await fetch(LICENSE_URL, { cache: "no-store" });
+      if (!response.ok) return;
+      const body = await response.json();
+      if (body && body.trade_share_allowed) {
+        setDemoStatus(statusEl, "ライセンス有効: 共有テスト投稿ができます", "ok");
+      } else {
+        const reason = body && body.reason ? String(body.reason) : "restricted";
+        setDemoStatus(
+          statusEl,
+          `制限モード (${reason}): 共有投稿は拒否。本人 author のみ可`,
+          "error"
+        );
+      }
+    } catch (_err) {
+      setDemoStatus(statusEl, "ライセンス状態を取得できません", "error");
+    }
+  }
+
+  async function postDemoSettlement(text, author, statusEl) {
+    const trimmedAuthor = author.trim();
+    const trimmedText = text.trim();
+    if (!trimmedAuthor || !trimmedText) {
+      setDemoStatus(statusEl, "投稿者とコマンドを入力してください", "error");
+      return;
+    }
+    try {
+      const response = await fetch(PARSE_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: trimmedText, author: trimmedAuthor }),
+      });
+      const body = await response.json();
+      if (!response.ok) {
+        const error = body && body.error ? String(body.error) : `HTTP ${response.status}`;
+        const detail = body && body.detail ? `: ${body.detail}` : "";
+        setDemoStatus(statusEl, `${error}${detail}`, "error");
+        return;
+      }
+      if (body && body.snapshot) {
+        lastGoodSnapshot = body.snapshot;
+        renderSnapshot(body.snapshot);
+      } else {
+        await fetchSnapshot({ allowDemoFallback: false });
+      }
+      setDemoStatus(statusEl, `投稿しました: ${trimmedText}`, "ok");
+    } catch (_err) {
+      setDemoStatus(statusEl, "投稿に失敗しました", "error");
+    }
+  }
+
+  function setupDemoPanel() {
+    if (!isDemoMode()) return;
+    const panel = document.getElementById("demo-panel");
+    const authorEl = document.getElementById("demo-author");
+    const textEl = document.getElementById("demo-text");
+    const submitEl = document.getElementById("demo-submit");
+    const statusEl = document.getElementById("demo-status");
+    if (!panel || !authorEl || !textEl || !submitEl || !statusEl) return;
+    panel.hidden = false;
+    void refreshLicenseHint(statusEl);
+
+    submitEl.addEventListener("click", () => {
+      void postDemoSettlement(textEl.value, authorEl.value, statusEl);
+    });
+    textEl.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        void postDemoSettlement(textEl.value, authorEl.value, statusEl);
+      }
+    });
+    for (const button of panel.querySelectorAll("[data-demo-text]")) {
+      button.addEventListener("click", () => {
+        const preset = button.getAttribute("data-demo-text") || "";
+        textEl.value = preset;
+        void postDemoSettlement(preset, authorEl.value, statusEl);
+      });
+    }
+  }
+
   startLiveUpdates();
+  setupDemoPanel();
 })();
