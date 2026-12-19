@@ -17,6 +17,9 @@ def test_load_settings_defaults() -> None:
     assert settings.chat_source == "dummy"
     assert settings.api_url.startswith("http")
     assert settings.obs_disclaimer_source == "Disclaimer"
+    assert settings.settlement_pnl_min == -500_000
+    assert settings.settlement_pnl_max == 500_000
+    assert settings.settlement_cooldown_sec == 5.0
 
 
 def test_dummy_chat_source_satisfies_protocol() -> None:

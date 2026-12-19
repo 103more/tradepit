@@ -5,9 +5,31 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
+from tradepit.core.settlement_limits import (
+    DEFAULT_COOLDOWN_SEC,
+    DEFAULT_PNL_MAX,
+    DEFAULT_PNL_MIN,
+    validate_cooldown_config,
+    validate_pnl_bound_config,
+)
+
 
 def _env(name: str, default: str = "") -> str:
     return os.environ.get(name, default)
+
+
+def _env_int(name: str, default: int) -> int:
+    raw = _env(name).strip()
+    if not raw:
+        return default
+    return int(raw)
+
+
+def _env_float(name: str, default: float) -> float:
+    raw = _env(name).strip()
+    if not raw:
+        return default
+    return float(raw)
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,11 +60,14 @@ class Settings:
     settlement_db_path: str
     settlement_session_tz: str
     operator_display_name: str
+    settlement_pnl_min: int = DEFAULT_PNL_MIN
+    settlement_pnl_max: int = DEFAULT_PNL_MAX
+    settlement_cooldown_sec: float = DEFAULT_COOLDOWN_SEC
 
 
 def load_settings() -> Settings:
     """Build Settings from the process environment."""
-    return Settings(
+    settings = Settings(
         env=_env("TRADEPIT_ENV", "development"),
         log_level=_env("TRADEPIT_LOG_LEVEL", "INFO"),
         host=_env("TRADEPIT_HOST", "127.0.0.1"),
@@ -68,4 +93,12 @@ def load_settings() -> Settings:
         or "var/settlement/session.sqlite",
         settlement_session_tz=_env("TRADEPIT_SETTLEMENT_SESSION_TZ") or "Asia/Tokyo",
         operator_display_name=_env("TRADEPIT_OPERATOR_DISPLAY_NAME"),
+        settlement_pnl_min=_env_int("TRADEPIT_SETTLEMENT_PNL_MIN", DEFAULT_PNL_MIN),
+        settlement_pnl_max=_env_int("TRADEPIT_SETTLEMENT_PNL_MAX", DEFAULT_PNL_MAX),
+        settlement_cooldown_sec=_env_float(
+            "TRADEPIT_SETTLEMENT_COOLDOWN_SEC", DEFAULT_COOLDOWN_SEC
+        ),
     )
+    validate_pnl_bound_config(settings.settlement_pnl_min, settings.settlement_pnl_max)
+    validate_cooldown_config(settings.settlement_cooldown_sec)
+    return settings

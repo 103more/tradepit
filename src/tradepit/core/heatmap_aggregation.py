@@ -196,6 +196,10 @@ class HeatmapAggregator:
         self._trades: list[_AppliedTrade] = []
         self._applied_command_ids: set[str] = set()
 
+    def has_applied(self, command_id: str) -> bool:
+        """Return True when ``command_id`` was already applied this session."""
+        return command_id in self._applied_command_ids
+
     def apply(self, command: SettlementCommand) -> None:
         """Apply one validated settlement.command (buy, sell, or undo)."""
         if command.id in self._applied_command_ids:
