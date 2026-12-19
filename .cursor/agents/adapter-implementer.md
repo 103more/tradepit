@@ -1,7 +1,7 @@
 ---
 name: adapter-implementer
 description: TradePit outbound adapter implementer. Always use for src/tradepit/integrations/, OBS/Discord workers, overlay static files, process wiring in __main__.py, and adapter tests. Use proactively after contracts and API ports exist.
-model: inherit
+model: grok-4.7[effort=medium]
 readonly: false
 ---
 

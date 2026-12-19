@@ -1,7 +1,7 @@
 ---
 name: schema-core
 description: TradePit contract and core implementer. Always use for schemas/*.schema.json, src/tradepit/core/, declared content files that core reads, and core unit tests. Use proactively after a spec exists and before api or adapter work.
-model: inherit
+model: grok-4.7[effort=high]
 readonly: false
 ---
 

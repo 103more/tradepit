@@ -1,7 +1,7 @@
 ---
 name: spec-author
 description: TradePit spec writer. Always use for docs/specs, feature scope, acceptance criteria, and docs/specs/README.md index updates. Use proactively before schema or code work when the spec is missing or still draft.
-model: inherit
+model: grok-4.7[effort=high]
 readonly: false
 ---
 

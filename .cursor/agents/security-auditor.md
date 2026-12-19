@@ -1,7 +1,7 @@
 ---
 name: security-auditor
 description: Read-only TradePit security auditor for the public GPL repo. Always use when touching license gates, Discord, OBS credentials, env vars, logging, overlay input, or GitHub workflows. Use proactively before merge on those changes.
-model: inherit
+model: grok-4.7[effort=high]
 readonly: true
 ---
 
