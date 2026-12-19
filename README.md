@@ -110,6 +110,7 @@ curl -X POST http://127.0.0.1:8080/v1/obs/commands/ack \
   -H "Content-Type: application/json" \
   -d "{\"ids\":[\"<command-id>\"]}"
 curl http://127.0.0.1:8080/v1/settlement/snapshot
+curl http://127.0.0.1:8080/v1/overlay/
 curl -X POST http://127.0.0.1:8080/v1/settlement/commands/parse \
   -H "Content-Type: application/json" \
   -d "{\"text\":\"!buy 7203 1000\",\"author\":\"demo\"}"

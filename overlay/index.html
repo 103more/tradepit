@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>TradePit Sector Heatmap Overlay</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div id="overlay-root">
+      <section id="treemap-panel" aria-label="セクターヒートマップ">
+        <svg id="treemap-svg" viewBox="0 0 1460 898" preserveAspectRatio="none"></svg>
+      </section>
+      <aside id="sidebar" aria-label="ランキング">
+        <div>
+          <div class="panel-title">本日総合計</div>
+          <div id="grand-total" class="zero">0</div>
+          <div class="meta" id="trade-count">0 件</div>
+        </div>
+        <div>
+          <div class="panel-title">5分野サマリー</div>
+          <ul id="group-ranks" class="rank-list"></ul>
+        </div>
+        <div class="section-scroll two-cols">
+          <div>
+            <div class="panel-title">業種ランキング</div>
+            <ul id="sector-ranks" class="rank-list"></ul>
+          </div>
+          <div>
+            <div class="panel-title">銘柄ランキング</div>
+            <ul id="symbol-ranks" class="rank-list"></ul>
+          </div>
+        </div>
+      </aside>
+      <footer id="ticker-bar" aria-label="直近決済ログ">
+        <div id="ticker-track"></div>
+      </footer>
+    </div>
+    <script src="app.js"></script>
+  </body>
+</html>
