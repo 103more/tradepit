@@ -10,6 +10,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import urlparse
 
+from tradepit.api.settlement_store import (
+    SettlementLogStore,
+    open_sqlite_settlement_store,
+)
 from tradepit.config import Settings, load_settings
 from tradepit.core.chat_event import ChatEvent, ChatEventError, chat_event_from_dict
 from tradepit.core.disclaimer import (
@@ -40,6 +44,46 @@ _license_status: LicenseStatus = LicenseStatus(
     ok=False, trade_share_allowed=False, reason="missing"
 )
 _license_lock = threading.Lock()
+
+_settlement_store: SettlementLogStore | None = None
+_settlement_store_lock = threading.Lock()
+
+
+def init_settlement_store(settings: Settings) -> SettlementLogStore:
+    """Open the process-wide settlement log store (H4). Idempotent."""
+    global _settlement_store
+    with _settlement_store_lock:
+        if _settlement_store is not None:
+            return _settlement_store
+        store = open_sqlite_settlement_store(
+            settings.settlement_db_path,
+            session_tz=settings.settlement_session_tz,
+        )
+        _settlement_store = store
+        logger.info(
+            "settlement store session_date=%s db=%s",
+            store.session_date,
+            store.db_path,
+        )
+        return store
+
+
+def get_settlement_store() -> SettlementLogStore:
+    """Return the active settlement log store."""
+    if _settlement_store is None:
+        raise RuntimeError(
+            "settlement store not initialized; call init_settlement_store"
+        )
+    return _settlement_store
+
+
+def reset_settlement_store_for_tests() -> None:
+    """Close and clear the settlement store (tests only)."""
+    global _settlement_store
+    with _settlement_store_lock:
+        if _settlement_store is not None:
+            _settlement_store.close()
+        _settlement_store = None
 
 
 def _get_settings() -> Settings:
@@ -394,6 +438,7 @@ def run() -> None:
         status.reason,
         status.trade_share_allowed,
     )
+    init_settlement_store(settings)
     server = ThreadingHTTPServer((settings.host, settings.port), TradePitAPIHandler)
     logger.info(
         "listening on %s:%s (env=%s, chat_source=%s)",

@@ -35,6 +35,8 @@ class Settings:
     obs_scene: str
     obs_disclaimer_source: str
     disclaimer_path: str
+    settlement_db_path: str
+    settlement_session_tz: str
 
 
 def load_settings() -> Settings:
@@ -61,4 +63,7 @@ def load_settings() -> Settings:
         obs_scene=_env("TRADEPIT_OBS_SCENE"),
         obs_disclaimer_source=_env("TRADEPIT_OBS_DISCLAIMER_SOURCE", "Disclaimer"),
         disclaimer_path=_env("TRADEPIT_DISCLAIMER_PATH"),
+        settlement_db_path=_env("TRADEPIT_SETTLEMENT_DB_PATH")
+        or "var/settlement/session.sqlite",
+        settlement_session_tz=_env("TRADEPIT_SETTLEMENT_SESSION_TZ") or "Asia/Tokyo",
     )

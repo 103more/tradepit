@@ -1,0 +1,178 @@
+"""Persistence port for the current-session settlement command log (H4)."""
+
+from __future__ import annotations
+
+import json
+import logging
+import sqlite3
+import threading
+from abc import ABC, abstractmethod
+from collections.abc import Iterator
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from tradepit.core.settlement_command import (
+    SettlementCommand,
+    settlement_command_from_dict,
+)
+
+logger = logging.getLogger("tradepit.api")
+
+DEFAULT_SETTLEMENT_DB_PATH = "var/settlement/session.sqlite"
+DEFAULT_SESSION_TZ = "Asia/Tokyo"
+
+_CREATE_TABLE_SQL = """
+CREATE TABLE IF NOT EXISTS settlement_log (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_date TEXT NOT NULL,
+    command_id TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    UNIQUE (session_date, command_id)
+);
+CREATE INDEX IF NOT EXISTS idx_settlement_log_session_seq
+    ON settlement_log (session_date, seq);
+"""
+
+
+class SettlementStoreError(RuntimeError):
+    """Raised when the settlement log store cannot complete an operation."""
+
+
+class SettlementLogStore(ABC):
+    """Replaceable port: append and replay settlement.command for one session day."""
+
+    @property
+    @abstractmethod
+    def session_date(self) -> str:
+        """ISO calendar date (YYYY-MM-DD) for the active session bucket."""
+
+    @abstractmethod
+    def append(self, command: SettlementCommand) -> bool:
+        """Persist one command. Returns False when ``command.id`` was already stored."""
+
+    @abstractmethod
+    def list_records(self) -> list[dict[str, Any]]:
+        """Return stored command dicts for the current session in apply order."""
+
+    def iter_commands(self) -> Iterator[SettlementCommand]:
+        """Replay validated commands for the current session in apply order."""
+        for record in self.list_records():
+            yield settlement_command_from_dict(record)
+
+    @abstractmethod
+    def close(self) -> None:
+        """Release resources (idempotent)."""
+
+
+def current_settlement_session_date(
+    tz_name: str = DEFAULT_SESSION_TZ,
+) -> str:
+    """Return today's session key in the given IANA timezone."""
+    return datetime.now(ZoneInfo(tz_name)).date().isoformat()
+
+
+def resolve_settlement_db_path(path: str) -> Path:
+    """Normalize and ensure parent directories exist for the SQLite file."""
+    resolved = Path(path).expanduser()
+    if not resolved.is_absolute():
+        resolved = Path.cwd() / resolved
+    resolved.parent.mkdir(parents=True, exist_ok=True)
+    return resolved
+
+
+class SqliteSettlementLogStore(SettlementLogStore):
+    """SQLite-backed settlement log for a single session day."""
+
+    def __init__(
+        self,
+        db_path: Path | str,
+        *,
+        session_date: str | None = None,
+        session_tz: str = DEFAULT_SESSION_TZ,
+    ) -> None:
+        self._session_tz = session_tz
+        self._session_date = session_date or current_settlement_session_date(session_tz)
+        self._db_path = (
+            db_path
+            if isinstance(db_path, Path)
+            else resolve_settlement_db_path(str(db_path))
+        )
+        self._lock = threading.Lock()
+        self._conn = sqlite3.connect(self._db_path, check_same_thread=False)
+        self._conn.execute("PRAGMA journal_mode=WAL;")
+        with self._conn:
+            self._conn.executescript(_CREATE_TABLE_SQL)
+        logger.debug(
+            "opened settlement store path=%s session_date=%s",
+            self._db_path,
+            self._session_date,
+        )
+
+    @property
+    def session_date(self) -> str:
+        return self._session_date
+
+    @property
+    def db_path(self) -> Path:
+        return self._db_path
+
+    def append(self, command: SettlementCommand) -> bool:
+        payload = json.dumps(
+            command.to_dict(),
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+        with self._lock:
+            try:
+                with self._conn:
+                    cursor = self._conn.execute(
+                        """
+                        INSERT INTO settlement_log (session_date, command_id, payload)
+                        VALUES (?, ?, ?)
+                        """,
+                        (self._session_date, command.id, payload),
+                    )
+            except sqlite3.IntegrityError:
+                return False
+            return cursor.rowcount == 1
+
+    def list_records(self) -> list[dict[str, Any]]:
+        with self._lock:
+            rows = self._conn.execute(
+                """
+                SELECT payload FROM settlement_log
+                WHERE session_date = ?
+                ORDER BY seq ASC
+                """,
+                (self._session_date,),
+            ).fetchall()
+        records: list[dict[str, Any]] = []
+        for (raw,) in rows:
+            data = json.loads(raw)
+            if not isinstance(data, dict):
+                raise SettlementStoreError(
+                    "stored settlement payload must be an object"
+                )
+            records.append(data)
+        return records
+
+    def close(self) -> None:
+        with self._lock:
+            self._conn.close()
+
+
+def open_sqlite_settlement_store(
+    db_path: str,
+    *,
+    session_date: str | None = None,
+    session_tz: str = DEFAULT_SESSION_TZ,
+) -> SqliteSettlementLogStore:
+    """Open (or create) the SQLite settlement log at ``db_path``."""
+    resolved = resolve_settlement_db_path(db_path)
+    return SqliteSettlementLogStore(
+        resolved,
+        session_date=session_date,
+        session_tz=session_tz,
+    )

@@ -56,6 +56,8 @@ docker-compose.yml
 | `TRADEPIT_OBS_SCENE` | ソース表示切替に使うシーン名（空なら現在のプログラムシーン） |
 | `TRADEPIT_OBS_DISCLAIMER_SOURCE` | ディスクレーマー用 OBS ソース名 |
 | `TRADEPIT_DISCLAIMER_PATH` | 文言ファイルパス（空なら `content/disclaimer.md`） |
+| `TRADEPIT_SETTLEMENT_DB_PATH` | 決済ログ SQLite パス（空なら `var/settlement/session.sqlite`） |
+| `TRADEPIT_SETTLEMENT_SESSION_TZ` | 当日セッションの日付境界タイムゾーン（空なら `Asia/Tokyo`） |
 
 新しい環境変数を追加する場合は、`.env.example` に空プレースホルダを追加し、この表にも一行追記してください。
 
