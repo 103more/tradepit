@@ -321,6 +321,87 @@ def test_snapshot_totals_follow_active_session_after_date_change(
         reset_settings_cache()
 
 
+def test_failed_rollover_does_not_publish_previous_totals_as_new_session(
+    db_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A failed replay must not return yesterday's totals under the new date."""
+    import sqlite3
+
+    current = {"date": "2099-05-01"}
+    monkeypatch.setattr(
+        "tradepit.api.settlement_store.current_settlement_session_date",
+        lambda tz_name="UTC", now=None: current["date"],
+    )
+    set_license_status(
+        LicenseStatus(ok=True, trade_share_allowed=True, reason="ok"),
+    )
+    settings = _make_settings(db_path)
+    store = init_settlement_store(settings)
+    init_heatmap_aggregator(store)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), TradePitAPIHandler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    host, port = server.server_address
+    base = f"http://{host}:{port}"
+    command = make_settlement_command(
+        "buy",
+        author="hank",
+        symbol="7203",
+        pnl=800,
+        command_id="fail-roll-1",
+    )
+    try:
+        status, created = _request(
+            f"{base}/v1/settlement/commands",
+            method="POST",
+            payload=command.to_dict(),
+        )
+        assert status == 201
+        assert created["snapshot"]["grand_total_pnl"] == 800
+
+        with sqlite3.connect(db_path) as conn:
+            conn.execute(
+                """
+                INSERT INTO settlement_log (session_date, command_id, payload)
+                VALUES (?, ?, ?)
+                """,
+                ("2099-05-02", "corrupt-1", "not-json"),
+            )
+            conn.commit()
+
+        current["date"] = "2099-05-02"
+        status, failed = _request(f"{base}/v1/settlement/snapshot")
+        assert status == 503
+        assert failed["error"] == "settlement_unavailable"
+        assert "detail" not in failed
+        assert store.session_date == "2099-05-01"
+
+        status, again = _request(f"{base}/v1/settlement/snapshot")
+        assert status == 503
+        assert again["error"] == "settlement_unavailable"
+        assert store.session_date == "2099-05-01"
+
+        next_command = make_settlement_command(
+            "buy",
+            author="hank",
+            symbol="9984",
+            pnl=50,
+            command_id="fail-roll-2",
+        )
+        status, blocked = _request(
+            f"{base}/v1/settlement/commands",
+            method="POST",
+            payload=next_command.to_dict(),
+        )
+        assert status == 503
+        assert blocked["error"] == "settlement_unavailable"
+        assert store.session_date == "2099-05-01"
+    finally:
+        server.shutdown()
+        server.server_close()
+        reset_settings_cache()
+
+
 def test_stream_start_disclaimer_does_not_clear_session(api_server: str) -> None:
     command = make_settlement_command(
         "buy",

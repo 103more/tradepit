@@ -2,13 +2,19 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import threading
 from typing import Any
 
-from tradepit.api.settlement_store import SettlementLogStore
-from tradepit.core.heatmap_aggregation import HeatmapAggregator, HeatmapSnapshot
-from tradepit.core.settlement_command import SettlementCommand
+from tradepit.api.settlement_store import SettlementLogStore, SettlementStoreError
+from tradepit.core.heatmap_aggregation import (
+    HeatmapAggregationError,
+    HeatmapAggregator,
+    HeatmapSnapshot,
+)
+from tradepit.core.settlement_command import SettlementCommand, SettlementCommandError
+from tradepit.core.settlement_session import SettlementSessionError
 from tradepit.core.stock_master import StockMaster, load_stock_master
 
 logger = logging.getLogger("tradepit.api")
@@ -16,18 +22,39 @@ logger = logging.getLogger("tradepit.api")
 _aggregator: HeatmapAggregator | None = None
 _aggregator_lock = threading.Lock()
 
+SESSION_SYNC_ERRORS = (
+    json.JSONDecodeError,
+    SettlementCommandError,
+    HeatmapAggregationError,
+    SettlementSessionError,
+    SettlementStoreError,
+    RuntimeError,
+)
 
-def _rebuild_aggregator_unlocked(
+
+class SettlementSessionSyncError(RuntimeError):
+    """Raised when the active session log cannot be replayed."""
+
+
+def _replay_aggregator(
     store: SettlementLogStore,
+    session_date: str,
     *,
     stock_master: StockMaster | None = None,
 ) -> HeatmapAggregator:
-    """Replay the active session log into a fresh aggregator. Caller holds the lock."""
-    global _aggregator
+    """Replay ``session_date`` into a fresh aggregator without publishing it."""
     master = stock_master or load_stock_master()
     aggregator = HeatmapAggregator(master)
-    for command in store.iter_commands():
+    for command in store.iter_commands_for(session_date):
         aggregator.apply(command)
+    return aggregator
+
+
+def _publish_aggregator(
+    store: SettlementLogStore,
+    aggregator: HeatmapAggregator,
+) -> HeatmapAggregator:
+    global _aggregator
     _aggregator = aggregator
     logger.info(
         "heatmap aggregator replay session_date=%s trades=%s",
@@ -37,11 +64,38 @@ def _rebuild_aggregator_unlocked(
     return aggregator
 
 
+def _rebuild_aggregator_unlocked(
+    store: SettlementLogStore,
+    *,
+    stock_master: StockMaster | None = None,
+) -> HeatmapAggregator:
+    """Replay the active session log into a fresh aggregator. Caller holds the lock."""
+    aggregator = _replay_aggregator(
+        store,
+        store.session_date,
+        stock_master=stock_master,
+    )
+    return _publish_aggregator(store, aggregator)
+
+
 def _sync_session_unlocked(store: SettlementLogStore) -> None:
-    """Roll the store to the clock session and rebuild aggregation when needed."""
-    rolled = store.ensure_current_session()
-    if rolled or _aggregator is None:
-        _rebuild_aggregator_unlocked(store)
+    """Replay the clock session and commit the new date only after success."""
+    try:
+        target = store.clock_session_date()
+        needs_replay = target != store.session_date or _aggregator is None
+        if not needs_replay:
+            return
+        aggregator = _replay_aggregator(store, target)
+        if target != store.session_date:
+            store.commit_session_date(target)
+        _publish_aggregator(store, aggregator)
+    except SESSION_SYNC_ERRORS as exc:
+        logger.warning(
+            "settlement session sync failed session_date=%s error=%s",
+            store.session_date,
+            type(exc).__name__,
+        )
+        raise SettlementSessionSyncError("settlement session replay failed") from exc
 
 
 def init_heatmap_aggregator(

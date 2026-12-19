@@ -62,15 +62,37 @@ class SettlementLogStore(ABC):
     def list_records(self) -> list[dict[str, Any]]:
         """Return stored command dicts for the current session in apply order."""
 
+    def list_records_for(self, session_date: str) -> list[dict[str, Any]]:
+        """Return stored command dicts for ``session_date`` in apply order."""
+        if session_date != self.session_date:
+            raise SettlementStoreError(
+                "this store can only list the active session date"
+            )
+        return self.list_records()
+
     def iter_commands(self) -> Iterator[SettlementCommand]:
         """Replay validated commands for the current session in apply order."""
-        for record in self.list_records():
+        yield from self.iter_commands_for(self.session_date)
+
+    def iter_commands_for(self, session_date: str) -> Iterator[SettlementCommand]:
+        """Replay validated commands for ``session_date`` in apply order."""
+        for record in self.list_records_for(session_date):
             yield settlement_command_from_dict(record)
+
+    def clock_session_date(self) -> str:
+        """Return the session date this store should be on."""
+        return self.session_date
+
+    def commit_session_date(self, session_date: str) -> None:
+        """Set the active session date after a successful replay."""
+        if session_date != self.session_date:
+            raise SettlementStoreError("cannot commit a different session date")
 
     def ensure_current_session(self) -> bool:
         """Advance to the clock's session date when this store follows the clock.
 
         Returns True when the active ``session_date`` changed.
+        Store-only callers may use this. HTTP sync commits only after replay.
         """
         return False
 
@@ -148,20 +170,30 @@ class SqliteSettlementLogStore(SettlementLogStore):
             return parse_session_date(self._clock())
         return current_settlement_session_date(self._session_tz)
 
+    def clock_session_date(self) -> str:
+        if not self._follow_clock:
+            return self._session_date
+        return self._clock_session_date()
+
+    def commit_session_date(self, session_date: str) -> None:
+        target = parse_session_date(session_date)
+        with self._lock:
+            previous = self._session_date
+            self._session_date = target
+        if previous != target:
+            logger.info(
+                "settlement session rollover from=%s to=%s",
+                previous,
+                target,
+            )
+
     def ensure_current_session(self) -> bool:
         if not self._follow_clock:
             return False
         current = self._clock_session_date()
-        with self._lock:
-            if current == self._session_date:
-                return False
-            previous = self._session_date
-            self._session_date = current
-        logger.info(
-            "settlement session rollover from=%s to=%s",
-            previous,
-            current,
-        )
+        if current == self._session_date:
+            return False
+        self.commit_session_date(current)
         return True
 
     def append(self, command: SettlementCommand) -> bool:
@@ -185,6 +217,10 @@ class SqliteSettlementLogStore(SettlementLogStore):
             return cursor.rowcount == 1
 
     def list_records(self) -> list[dict[str, Any]]:
+        return self.list_records_for(self._session_date)
+
+    def list_records_for(self, session_date: str) -> list[dict[str, Any]]:
+        target = parse_session_date(session_date)
         with self._lock:
             rows = self._conn.execute(
                 """
@@ -192,7 +228,7 @@ class SqliteSettlementLogStore(SettlementLogStore):
                 WHERE session_date = ?
                 ORDER BY seq ASC
                 """,
-                (self._session_date,),
+                (target,),
             ).fetchall()
         records: list[dict[str, Any]] = []
         for (raw,) in rows:

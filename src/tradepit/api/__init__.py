@@ -11,6 +11,8 @@ from typing import Any
 from urllib.parse import urlparse
 
 from tradepit.api.heatmap_state import (
+    SESSION_SYNC_ERRORS,
+    SettlementSessionSyncError,
     active_session_snapshot,
     apply_settlement_command,
     init_heatmap_aggregator,
@@ -430,7 +432,7 @@ class TradePitAPIHandler(BaseHTTPRequestHandler):
         try:
             store = get_settlement_store()
             session_date, snapshot = active_session_snapshot(store)
-        except RuntimeError:
+        except (SettlementSessionSyncError, *SESSION_SYNC_ERRORS):
             self._send_json(503, http_error("settlement_unavailable"))
             return
         self._send_json(200, {"session_date": session_date, "snapshot": snapshot})
@@ -476,7 +478,7 @@ class TradePitAPIHandler(BaseHTTPRequestHandler):
 
         try:
             stored, snapshot = _persist_settlement(command)
-        except RuntimeError:
+        except SettlementSessionSyncError, RuntimeError:
             self._send_json(503, http_error("settlement_unavailable"))
             return
         except HeatmapAggregationError as exc:
@@ -556,7 +558,7 @@ class TradePitAPIHandler(BaseHTTPRequestHandler):
 
         try:
             stored, snapshot = _persist_settlement(command)
-        except RuntimeError:
+        except SettlementSessionSyncError, RuntimeError:
             self._send_json(503, http_error("settlement_unavailable"))
             return
         except HeatmapAggregationError as exc:
