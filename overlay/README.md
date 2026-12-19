@@ -21,7 +21,7 @@
 
 ## データ
 
-起動時および **3 秒ごと**（既定）に `GET /v1/settlement/snapshot` を取得します。間隔は URL クエリで変更できます。
+起動時および **3 秒ごと**（既定）に `GET /v1/settlement/snapshot` を取得します。間隔は URL クエリで変更できます。表示する合計は応答の `snapshot` で、アクティブセッション（`session_date`、`TRADEPIT_SETTLEMENT_SESSION_TZ` の暦日）の集計です。日付が変わると次のポーリングで新しいセッションの合計になります。配信開始（ディスクレーマー `stream_start`）ではクリアしません。
 
 | クエリ | 意味 |
 |---|---|

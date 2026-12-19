@@ -125,6 +125,40 @@ def test_replay_rebuilds_heatmap(db_path: Path) -> None:
     assert snapshot.grand_total_pnl == 0
 
 
+def test_clock_rollover_switches_active_session(db_path: Path) -> None:
+    current = {"date": "2099-08-01"}
+    store = open_sqlite_settlement_store(db_path, clock=lambda: current["date"])
+    store.append(
+        make_settlement_command(
+            "buy", author="roll", symbol="7203", pnl=10, command_id="roll-1"
+        )
+    )
+    assert store.session_date == "2099-08-01"
+    assert store.ensure_current_session() is False
+
+    current["date"] = "2099-08-02"
+    assert store.ensure_current_session() is True
+    assert store.session_date == "2099-08-02"
+    assert store.list_records() == []
+    store.append(
+        make_settlement_command(
+            "buy", author="roll", symbol="9984", pnl=20, command_id="roll-2"
+        )
+    )
+    store.close()
+
+    previous = open_sqlite_settlement_store(db_path, session_date="2099-08-01")
+    assert [row["id"] for row in previous.list_records()] == ["roll-1"]
+    previous.close()
+
+
+def test_pinned_session_date_does_not_follow_clock(db_path: Path) -> None:
+    store = open_sqlite_settlement_store(db_path, session_date="2099-01-02")
+    assert store.ensure_current_session() is False
+    assert store.session_date == "2099-01-02"
+    store.close()
+
+
 def test_session_date_isolation(db_path: Path) -> None:
     first = open_sqlite_settlement_store(db_path, session_date="2099-03-01")
     first.append(

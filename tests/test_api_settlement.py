@@ -110,6 +110,8 @@ def _request(
 def test_get_snapshot_empty(api_server: str) -> None:
     status, body = _request(f"{api_server}/v1/settlement/snapshot")
     assert status == 200
+    assert isinstance(body["session_date"], str)
+    assert len(body["session_date"]) == 10
     snap = body["snapshot"]
     assert snap["grand_total_pnl"] == 0
     assert snap["grand_trade_count"] == 0
@@ -257,6 +259,92 @@ def test_replay_after_restart(db_path: Path) -> None:
         assert status == 200
         assert body["snapshot"]["grand_total_pnl"] == 42
         assert body["snapshot"]["grand_trade_count"] == 1
+        assert body["session_date"] == store2.session_date
     finally:
         server2.shutdown()
         server2.server_close()
+
+
+def test_snapshot_totals_follow_active_session_after_date_change(
+    db_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """H12: GET snapshot rolls the live process to the new calendar session."""
+    current = {"date": "2099-04-01"}
+    monkeypatch.setattr(
+        "tradepit.api.settlement_store.current_settlement_session_date",
+        lambda tz_name="UTC", now=None: current["date"],
+    )
+    set_license_status(
+        LicenseStatus(ok=True, trade_share_allowed=True, reason="ok"),
+    )
+    settings = _make_settings(db_path)
+    store = init_settlement_store(settings)
+    init_heatmap_aggregator(store)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), TradePitAPIHandler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    host, port = server.server_address
+    base = f"http://{host}:{port}"
+    command = make_settlement_command(
+        "buy",
+        author="frank",
+        symbol="7203",
+        pnl=800,
+        command_id="rollover-1",
+    )
+    try:
+        status, created = _request(
+            f"{base}/v1/settlement/commands",
+            method="POST",
+            payload=command.to_dict(),
+        )
+        assert status == 201
+        assert created["snapshot"]["grand_total_pnl"] == 800
+
+        status, before = _request(f"{base}/v1/settlement/snapshot")
+        assert status == 200
+        assert before["session_date"] == "2099-04-01"
+        assert before["snapshot"]["grand_total_pnl"] == 800
+        assert before["snapshot"]["grand_trade_count"] == 1
+
+        current["date"] = "2099-04-02"
+        status, after = _request(f"{base}/v1/settlement/snapshot")
+        assert status == 200
+        assert after["session_date"] == "2099-04-02"
+        assert after["snapshot"]["grand_total_pnl"] == 0
+        assert after["snapshot"]["grand_trade_count"] == 0
+        assert after["snapshot"]["symbols"] == []
+        assert after["snapshot"]["recent_ticker"] == []
+    finally:
+        server.shutdown()
+        server.server_close()
+        reset_settings_cache()
+
+
+def test_stream_start_disclaimer_does_not_clear_session(api_server: str) -> None:
+    command = make_settlement_command(
+        "buy",
+        author="gina",
+        symbol="6758",
+        pnl=300,
+        command_id="keep-1",
+    )
+    status, _ = _request(
+        f"{api_server}/v1/settlement/commands",
+        method="POST",
+        payload=command.to_dict(),
+    )
+    assert status == 201
+
+    status, shown = _request(
+        f"{api_server}/v1/disclaimer/show",
+        method="POST",
+        payload={"occasion": "stream_start"},
+    )
+    assert status == 202
+    assert shown["occasion"] == "stream_start"
+
+    status, body = _request(f"{api_server}/v1/settlement/snapshot")
+    assert status == 200
+    assert body["snapshot"]["grand_total_pnl"] == 300
+    assert body["snapshot"]["grand_trade_count"] == 1

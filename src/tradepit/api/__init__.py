@@ -11,8 +11,8 @@ from typing import Any
 from urllib.parse import urlparse
 
 from tradepit.api.heatmap_state import (
+    active_session_snapshot,
     apply_settlement_command,
-    heatmap_snapshot_dict,
     init_heatmap_aggregator,
     reset_heatmap_aggregator_for_tests,
 )
@@ -428,11 +428,12 @@ class TradePitAPIHandler(BaseHTTPRequestHandler):
 
     def _handle_get_settlement_snapshot(self) -> None:
         try:
-            snapshot = heatmap_snapshot_dict()
+            store = get_settlement_store()
+            session_date, snapshot = active_session_snapshot(store)
         except RuntimeError:
             self._send_json(503, http_error("settlement_unavailable"))
             return
-        self._send_json(200, {"snapshot": snapshot})
+        self._send_json(200, {"session_date": session_date, "snapshot": snapshot})
 
     def _handle_overlay_static(self, path: str) -> None:
         if path in {"/v1/overlay", "/v1/overlay/"}:

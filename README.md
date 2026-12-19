@@ -74,6 +74,8 @@ Discord トークン、OBS パスワード、`TRADEPIT_LICENSE_KEY` はリポジ
 - [`schemas/obs_command_ack.schema.json`](schemas/obs_command_ack.schema.json) — `tradepit-obs` → ack
 - [`schemas/http_error.schema.json`](schemas/http_error.schema.json) — API エラー JSON
 - [`schemas/license_token.schema.json`](schemas/license_token.schema.json) — 月次ライセンス claims
+- [`schemas/settlement_command.schema.json`](schemas/settlement_command.schema.json) — 決済コマンド `settlement.command`
+- [`schemas/settlement_snapshot.schema.json`](schemas/settlement_snapshot.schema.json) — `GET /v1/settlement/snapshot`（`session_date` + 当日集計）
 
 ## ローカル起動
 
@@ -110,6 +112,7 @@ curl -X POST http://127.0.0.1:8080/v1/obs/commands/ack \
   -H "Content-Type: application/json" \
   -d "{\"ids\":[\"<command-id>\"]}"
 curl http://127.0.0.1:8080/v1/settlement/snapshot
+# 応答は session_date（TRADEPIT_SETTLEMENT_SESSION_TZ の暦日）と snapshot。日付が変わると snapshot は新しいセッション分だけになる。
 curl http://127.0.0.1:8080/v1/overlay/
 curl -X POST http://127.0.0.1:8080/v1/settlement/commands/parse \
   -H "Content-Type: application/json" \

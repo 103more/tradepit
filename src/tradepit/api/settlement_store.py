@@ -1,4 +1,4 @@
-"""Persistence port for the current-session settlement command log (H4)."""
+"""Persistence port for the current-session settlement command log (H4/H12)."""
 
 from __future__ import annotations
 
@@ -7,21 +7,27 @@ import logging
 import sqlite3
 import threading
 from abc import ABC, abstractmethod
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import datetime
 from pathlib import Path
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from tradepit.core.settlement_command import (
     SettlementCommand,
     settlement_command_from_dict,
 )
+from tradepit.core.settlement_session import (
+    DEFAULT_SESSION_TZ,
+    parse_session_date,
+    resolve_session_timezone,
+    session_date_for,
+)
 
 logger = logging.getLogger("tradepit.api")
 
 DEFAULT_SETTLEMENT_DB_PATH = "var/settlement/session.sqlite"
-DEFAULT_SESSION_TZ = "Asia/Tokyo"
+
+SessionClock = Callable[[], str]
 
 _CREATE_TABLE_SQL = """
 CREATE TABLE IF NOT EXISTS settlement_log (
@@ -61,6 +67,13 @@ class SettlementLogStore(ABC):
         for record in self.list_records():
             yield settlement_command_from_dict(record)
 
+    def ensure_current_session(self) -> bool:
+        """Advance to the clock's session date when this store follows the clock.
+
+        Returns True when the active ``session_date`` changed.
+        """
+        return False
+
     @abstractmethod
     def close(self) -> None:
         """Release resources (idempotent)."""
@@ -68,9 +81,13 @@ class SettlementLogStore(ABC):
 
 def current_settlement_session_date(
     tz_name: str = DEFAULT_SESSION_TZ,
+    *,
+    now: datetime | None = None,
 ) -> str:
     """Return today's session key in the given IANA timezone."""
-    return datetime.now(ZoneInfo(tz_name)).date().isoformat()
+    tz = resolve_session_timezone(tz_name)
+    instant = datetime.now(tz) if now is None else now
+    return session_date_for(instant, tz_name)
 
 
 def resolve_settlement_db_path(path: str) -> Path:
@@ -91,9 +108,17 @@ class SqliteSettlementLogStore(SettlementLogStore):
         *,
         session_date: str | None = None,
         session_tz: str = DEFAULT_SESSION_TZ,
+        clock: SessionClock | None = None,
     ) -> None:
         self._session_tz = session_tz
-        self._session_date = session_date or current_settlement_session_date(session_tz)
+        self._clock = clock
+        self._follow_clock = clock is not None or session_date is None
+        if session_date is not None:
+            self._session_date = parse_session_date(session_date)
+        elif clock is not None:
+            self._session_date = parse_session_date(clock())
+        else:
+            self._session_date = current_settlement_session_date(session_tz)
         self._db_path = (
             db_path
             if isinstance(db_path, Path)
@@ -117,6 +142,27 @@ class SqliteSettlementLogStore(SettlementLogStore):
     @property
     def db_path(self) -> Path:
         return self._db_path
+
+    def _clock_session_date(self) -> str:
+        if self._clock is not None:
+            return parse_session_date(self._clock())
+        return current_settlement_session_date(self._session_tz)
+
+    def ensure_current_session(self) -> bool:
+        if not self._follow_clock:
+            return False
+        current = self._clock_session_date()
+        with self._lock:
+            if current == self._session_date:
+                return False
+            previous = self._session_date
+            self._session_date = current
+        logger.info(
+            "settlement session rollover from=%s to=%s",
+            previous,
+            current,
+        )
+        return True
 
     def append(self, command: SettlementCommand) -> bool:
         payload = json.dumps(
@@ -168,6 +214,7 @@ def open_sqlite_settlement_store(
     *,
     session_date: str | None = None,
     session_tz: str = DEFAULT_SESSION_TZ,
+    clock: SessionClock | None = None,
 ) -> SqliteSettlementLogStore:
     """Open (or create) the SQLite settlement log at ``db_path``."""
     resolved = resolve_settlement_db_path(db_path)
@@ -175,4 +222,5 @@ def open_sqlite_settlement_store(
         resolved,
         session_date=session_date,
         session_tz=session_tz,
+        clock=clock,
     )

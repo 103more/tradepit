@@ -12,6 +12,8 @@ honor belong in [`schemas/`](../../schemas/).
 | [architecture-overview.md](architecture-overview.md) | draft | Service boundaries and message flow |
 | [licensing-and-feature-gates.md](licensing-and-feature-gates.md) | accepted / implemented | Monthly Discord ② key; trade-share gate |
 | [sector-heatmap-features.md](sector-heatmap-features.md) | backlog | 5分野ヒートマップの機能一覧（メイン配信） |
+| [settlement-session.md](settlement-session.md) | implemented | 決済セッションの暦日境界、日付切替、配信開始時はクリアしない |
+| [obs-heatmap-overlay.md](obs-heatmap-overlay.md) | implemented | OBS ヒートマップ静的 UI とスナップショットポーリング |
 | [feature-template.md](feature-template.md) | template | Checklist for every new feature |
 | [http-errors.md](http-errors.md) | accepted | Standard API error JSON |
 | [logging.md](logging.md) | accepted | `TRADEPIT_LOG_LEVEL` + logger names |
