@@ -81,6 +81,14 @@ def test_overlay_app_polls_snapshot_on_interval() -> None:
     assert "allowDemoFallback" in js
 
 
+def test_overlay_renders_snapshot_totals_from_poll_payload() -> None:
+    """H12: overlay totals come from the polled snapshot for the active session."""
+    js = (resolve_overlay_root() / "app.js").read_text(encoding="utf-8")
+    assert "body.snapshot" in js
+    assert "grand_total_pnl" in js
+    assert "renderSnapshot(body.snapshot)" in js
+
+
 def test_overlay_index_links_styles_and_script() -> None:
     index = (resolve_overlay_root() / "index.html").read_text(encoding="utf-8")
     assert 'href="styles.css"' in index
