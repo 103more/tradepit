@@ -1,7 +1,7 @@
 ---
 name: api-implementer
 description: TradePit inbound HTTP implementer. Always use for src/tradepit/api/, /v1 routes, in-memory queues, persistence ports wired from api, and API contract tests. Use proactively after schemas and core exist.
-model: inherit
+model: composer-2.5[fast=false]
 readonly: false
 ---
 

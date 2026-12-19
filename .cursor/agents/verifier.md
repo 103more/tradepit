@@ -1,7 +1,7 @@
 ---
 name: verifier
 description: Independent TradePit verifier. Always use after implementation is claimed done, before a PR is marked ready, and whenever acceptance criteria need a skeptical check. Use proactively to run tests and smoke commands. Do not implement features.
-model: inherit
+model: grok-4.7[effort=high]
 readonly: false
 ---
 
