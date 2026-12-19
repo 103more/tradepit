@@ -1,0 +1,50 @@
+name: Agent task
+description: Scoped work for the TradePit coordinator and subagents
+title: "[task] "
+labels: ["type:chore"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this for Issue-driven agent work. Do not include secrets, private hosts, or account IDs.
+        Spec: `docs/specs/`. Contracts: `schemas/`. Operating rules: `AGENTS.md`.
+  - type: input
+    id: spec
+    attributes:
+      label: Spec / feature id
+      description: Example `docs/specs/sector-heatmap-features.md` and `H2`.
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+    validations:
+      required: true
+  - type: textarea
+    id: allowed
+    attributes:
+      label: Allowed paths
+      description: Directories the assigned agent may edit.
+      placeholder: schemas/, src/tradepit/core/, tests/
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+    validations:
+      required: true
+  - type: textarea
+    id: non_goals
+    attributes:
+      label: Non-goals
+    validations:
+      required: false
+  - type: textarea
+    id: depends
+    attributes:
+      label: Depends on
+      description: Issue numbers that must land first.
+    validations:
+      required: false

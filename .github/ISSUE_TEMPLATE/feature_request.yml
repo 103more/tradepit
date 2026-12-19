@@ -1,7 +1,7 @@
 name: Feature request
 description: Suggest an enhancement for tradepit
 title: "[feat] "
-labels: ["enhancement"]
+labels: ["enhancement", "type:feat"]
 body:
   - type: markdown
     attributes:

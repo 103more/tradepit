@@ -1,0 +1,5 @@
+{
+  "name": "tradepit",
+  "baseInstall": "bash .cursor/cloud-base-install.sh",
+  "install": "bash .cursor/cloud-install.sh"
+}

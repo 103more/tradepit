@@ -18,7 +18,7 @@ honor belong in [`schemas/`](../../schemas/).
 | [obs-command-queue.md](obs-command-queue.md) | accepted | Poll + ack semantics |
 | [discord-chat.md](discord-chat.md) | implemented | License fetch + `!trade` → `obs.command` |
 | [youtube-chat.md](youtube-chat.md) | deferred | Default = わんコメ; adapter optional later |
-| [github-repo-settings.md](github-repo-settings.md) | checklist | Description / topics / branch protection |
+| [github-repo-settings.md](github-repo-settings.md) | checklist | Description / topics / branch protection / labels / milestones |
 
 ## Conventions
 

@@ -10,6 +10,7 @@ Python パッケージは `src/tradepit/`、プロセス境界は Docker サー�
 - 仕様メモ: [docs/specs/](docs/specs/)
 - 機能追加ひな型: [docs/specs/feature-template.md](docs/specs/feature-template.md)
 - ライセンス／機能制限: [docs/specs/licensing-and-feature-gates.md](docs/specs/licensing-and-feature-gates.md)
+- エージェント運用: [AGENTS.md](AGENTS.md)
 
 ## 構成
 
@@ -57,6 +58,10 @@ docker-compose.yml
 | `TRADEPIT_DISCLAIMER_PATH` | 文言ファイルパス（空なら `content/disclaimer.md`） |
 
 新しい環境変数を追加する場合は、`.env.example` に空プレースホルダを追加し、この表にも一行追記してください。
+
+### Cloud Agents の秘密情報
+
+Discord トークン、OBS パスワード、`TRADEPIT_LICENSE_KEY` はリポジトリに置かず、必要なときだけ Cloud Agents の Secrets に入れます。可能なら Runtime Secret にします。ライセンス署名用の秘密鍵は Cloud に置きません。詳細は [AGENTS.md](AGENTS.md) を参照してください。
 
 ## 公開契約（schemas）
 
