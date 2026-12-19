@@ -16,6 +16,7 @@ from tradepit.api.heatmap_state import (
     init_heatmap_aggregator,
     reset_heatmap_aggregator_for_tests,
 )
+from tradepit.api.settlement_license import settlement_write_blocked
 from tradepit.api.settlement_store import (
     SettlementLogStore,
     SettlementStoreError,
@@ -436,6 +437,16 @@ class TradePitAPIHandler(BaseHTTPRequestHandler):
             self._send_json(400, http_error("invalid_settlement_command", str(exc)))
             return
 
+        settings = _get_settings()
+        blocked = settlement_write_blocked(
+            command.author,
+            status=get_license_status(),
+            settings=settings,
+        )
+        if blocked is not None:
+            self._send_json(403, blocked)
+            return
+
         try:
             stored, snapshot = _persist_settlement(command)
         except RuntimeError:
@@ -504,6 +515,16 @@ class TradePitAPIHandler(BaseHTTPRequestHandler):
             )
         except SettlementCommandError as exc:
             self._send_json(400, http_error("invalid_settlement_command", str(exc)))
+            return
+
+        settings = _get_settings()
+        blocked = settlement_write_blocked(
+            command.author,
+            status=get_license_status(),
+            settings=settings,
+        )
+        if blocked is not None:
+            self._send_json(403, blocked)
             return
 
         try:

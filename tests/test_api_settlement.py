@@ -15,9 +15,12 @@ from tradepit.api import (
     TradePitAPIHandler,
     init_heatmap_aggregator,
     init_settlement_store,
+    reset_settings_cache,
     reset_settlement_store_for_tests,
+    set_license_status,
 )
 from tradepit.config import Settings
+from tradepit.core.license import LicenseStatus
 from tradepit.core.settlement_command import make_settlement_command
 
 
@@ -58,11 +61,15 @@ def _make_settings(db_path: Path) -> Settings:
         disclaimer_path="",
         settlement_db_path=str(db_path),
         settlement_session_tz="UTC",
+        operator_display_name="",
     )
 
 
 @pytest.fixture
 def api_server(db_path: Path) -> str:
+    set_license_status(
+        LicenseStatus(ok=True, trade_share_allowed=True, reason="ok"),
+    )
     settings = _make_settings(db_path)
     store = init_settlement_store(settings)
     init_heatmap_aggregator(store)
@@ -76,6 +83,10 @@ def api_server(db_path: Path) -> str:
     finally:
         server.shutdown()
         server.server_close()
+        reset_settings_cache()
+        set_license_status(
+            LicenseStatus(ok=False, trade_share_allowed=False, reason="missing"),
+        )
 
 
 def _request(
@@ -206,6 +217,9 @@ def test_aggregation_error_returns_400(api_server: str) -> None:
 
 
 def test_replay_after_restart(db_path: Path) -> None:
+    set_license_status(
+        LicenseStatus(ok=True, trade_share_allowed=True, reason="ok"),
+    )
     settings = _make_settings(db_path)
     store = init_settlement_store(settings)
     init_heatmap_aggregator(store)

@@ -54,6 +54,7 @@ def _make_settings(db_path: Path) -> Settings:
         disclaimer_path="",
         settlement_db_path=str(db_path),
         settlement_session_tz="UTC",
+        operator_display_name="",
     )
 
 

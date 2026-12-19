@@ -58,6 +58,7 @@ docker-compose.yml
 | `TRADEPIT_DISCLAIMER_PATH` | 文言ファイルパス（空なら `content/disclaimer.md`） |
 | `TRADEPIT_SETTLEMENT_DB_PATH` | 決済ログ SQLite パス（空なら `var/settlement/session.sqlite`） |
 | `TRADEPIT_SETTLEMENT_SESSION_TZ` | 当日セッションの日付境界タイムゾーン（空なら `Asia/Tokyo`） |
+| `TRADEPIT_OPERATOR_DISPLAY_NAME` | 配信者本人の決済コマンド `author` 照合用表示名（制限モードで自分の P&amp;L のみ許可） |
 
 新しい環境変数を追加する場合は、`.env.example` に空プレースホルダを追加し、この表にも一行追記してください。
 
