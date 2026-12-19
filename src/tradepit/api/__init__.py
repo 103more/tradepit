@@ -24,6 +24,11 @@ from tradepit.api.overlay_static import (
     resolve_overlay_root,
 )
 from tradepit.api.settlement_license import settlement_write_blocked
+from tradepit.api.settlement_limits import (
+    SettlementCooldownError,
+    settlement_cooldown_http_error,
+    settlement_pnl_limit_error,
+)
 from tradepit.api.settlement_store import (
     SettlementLogStore,
     SettlementStoreError,
@@ -176,7 +181,12 @@ def clear_obs_commands() -> None:
 
 def _persist_settlement(command: SettlementCommand) -> tuple[bool, HeatmapSnapshot]:
     store = get_settlement_store()
-    return apply_settlement_command(command, store)
+    settings = _get_settings()
+    return apply_settlement_command(
+        command,
+        store,
+        cooldown_sec=settings.settlement_cooldown_sec,
+    )
 
 
 def reset_settings_cache() -> None:
@@ -467,6 +477,10 @@ class TradePitAPIHandler(BaseHTTPRequestHandler):
             return
 
         settings = _get_settings()
+        limit_error = settlement_pnl_limit_error(command, settings)
+        if limit_error is not None:
+            self._send_json(400, limit_error)
+            return
         blocked = settlement_write_blocked(
             command.author,
             status=get_license_status(),
@@ -478,6 +492,9 @@ class TradePitAPIHandler(BaseHTTPRequestHandler):
 
         try:
             stored, snapshot = _persist_settlement(command)
+        except SettlementCooldownError as exc:
+            self._send_json(429, settlement_cooldown_http_error(exc))
+            return
         except SettlementSessionSyncError, RuntimeError:
             self._send_json(503, http_error("settlement_unavailable"))
             return
@@ -547,6 +564,10 @@ class TradePitAPIHandler(BaseHTTPRequestHandler):
             return
 
         settings = _get_settings()
+        limit_error = settlement_pnl_limit_error(command, settings)
+        if limit_error is not None:
+            self._send_json(400, limit_error)
+            return
         blocked = settlement_write_blocked(
             command.author,
             status=get_license_status(),
@@ -558,6 +579,9 @@ class TradePitAPIHandler(BaseHTTPRequestHandler):
 
         try:
             stored, snapshot = _persist_settlement(command)
+        except SettlementCooldownError as exc:
+            self._send_json(429, settlement_cooldown_http_error(exc))
+            return
         except SettlementSessionSyncError, RuntimeError:
             self._send_json(503, http_error("settlement_unavailable"))
             return

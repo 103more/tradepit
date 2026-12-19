@@ -75,6 +75,7 @@ def _make_settings(db_path: Path) -> Settings:
 @pytest.fixture
 def licensed_api(db_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
     monkeypatch.setenv("TRADEPIT_OPERATOR_DISPLAY_NAME", OPERATOR)
+    monkeypatch.setenv("TRADEPIT_SETTLEMENT_COOLDOWN_SEC", "0")
     reset_settings_cache()
     set_license_status(
         LicenseStatus(ok=True, trade_share_allowed=True, reason="ok"),
@@ -97,6 +98,7 @@ def licensed_api(db_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
 @pytest.fixture
 def restricted_api(db_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
     monkeypatch.setenv("TRADEPIT_OPERATOR_DISPLAY_NAME", OPERATOR)
+    monkeypatch.setenv("TRADEPIT_SETTLEMENT_COOLDOWN_SEC", "0")
     reset_settings_cache()
     set_license_status(
         LicenseStatus(ok=False, trade_share_allowed=False, reason="expired"),

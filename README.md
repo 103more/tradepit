@@ -59,6 +59,9 @@ docker-compose.yml
 | `TRADEPIT_SETTLEMENT_DB_PATH` | 決済ログ SQLite パス（空なら `var/settlement/session.sqlite`） |
 | `TRADEPIT_SETTLEMENT_SESSION_TZ` | 当日セッションの日付境界タイムゾーン（空なら `Asia/Tokyo`） |
 | `TRADEPIT_OPERATOR_DISPLAY_NAME` | 配信者本人の決済コマンド `author` 照合用表示名（制限モードで自分の P&amp;L のみ許可） |
+| `TRADEPIT_SETTLEMENT_PNL_MIN` | 決済 1 投稿あたり損益の下限（空なら `-500000`） |
+| `TRADEPIT_SETTLEMENT_PNL_MAX` | 決済 1 投稿あたり損益の上限（空なら `500000`） |
+| `TRADEPIT_SETTLEMENT_COOLDOWN_SEC` | 同一 author の buy/sell 間隔秒（空なら `5`、`0` で無効） |
 
 新しい環境変数を追加する場合は、`.env.example` に空プレースホルダを追加し、この表にも一行追記してください。
 

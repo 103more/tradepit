@@ -7,6 +7,11 @@ import logging
 import threading
 from typing import Any
 
+from tradepit.api.settlement_limits import (
+    enforce_settlement_cooldown,
+    record_settlement_trade,
+    reset_settlement_limits_for_tests,
+)
 from tradepit.api.settlement_store import SettlementLogStore, SettlementStoreError
 from tradepit.core.heatmap_aggregation import (
     HeatmapAggregationError,
@@ -123,6 +128,7 @@ def reset_heatmap_aggregator_for_tests() -> None:
     global _aggregator
     with _aggregator_lock:
         _aggregator = None
+    reset_settlement_limits_for_tests()
 
 
 def sync_heatmap_session(store: SettlementLogStore) -> None:
@@ -148,6 +154,8 @@ def active_session_snapshot(store: SettlementLogStore) -> tuple[str, dict[str, A
 def apply_settlement_command(
     command: SettlementCommand,
     store: SettlementLogStore,
+    *,
+    cooldown_sec: float = 0.0,
 ) -> tuple[bool, HeatmapSnapshot]:
     """Apply one command to the aggregator and persist when new.
 
@@ -157,7 +165,15 @@ def apply_settlement_command(
     with _aggregator_lock:
         _sync_session_unlocked(store)
         aggregator = get_heatmap_aggregator()
+        already_applied = aggregator.has_applied(command.id)
+        enforce_settlement_cooldown(
+            command,
+            cooldown_sec=cooldown_sec,
+            already_applied=already_applied,
+        )
         aggregator.apply(command)
         stored = store.append(command)
+        if stored:
+            record_settlement_trade(command)
         snapshot = aggregator.snapshot()
     return stored, snapshot
