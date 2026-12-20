@@ -310,3 +310,55 @@ def test_bulk_upload_does_not_apply_or_start_cooldown(
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_reserved_csv_command_id_is_rejected(
+    db_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    base, server = _start_api(db_path, monkeypatch, operator_display_name=OPERATOR)
+    try:
+        reserved = make_settlement_command(
+            "buy",
+            author=OPERATOR,
+            symbol="7203",
+            pnl=100,
+            command_id="CSV-RAKUTEN:manual",
+        )
+        status, body = _request_json(
+            f"{base}/v1/settlement/commands",
+            method="POST",
+            payload=reserved.to_dict(),
+        )
+        assert status == 400
+        assert body["error"] == "invalid_settlement_command"
+
+        status, parsed = _request_json(
+            f"{base}/v1/settlement/commands/parse",
+            method="POST",
+            payload={
+                "text": "!buy 7203 100",
+                "author": OPERATOR,
+                "id": "csv-rakuten:manual",
+            },
+        )
+        assert status == 400
+        assert parsed["error"] == "invalid_settlement_command"
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_oversize_csv_is_rejected(
+    db_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    base, server = _start_api(db_path, monkeypatch, operator_display_name=OPERATOR)
+    try:
+        status, body = _upload_csv(
+            f"{base}/v1/settlement/rakuten-csv",
+            b"x" * (1_048_576 + 1),
+        )
+        assert status == 400
+        assert body["error"] == "invalid_rakuten_csv"
+    finally:
+        server.shutdown()
+        server.server_close()

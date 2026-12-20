@@ -77,30 +77,33 @@ def parse_rakuten_realized_pnl_csv(
         raise RakutenCsvError("author must be a non-empty string")
     operator = author.strip()
 
-    reader = csv.DictReader(io.StringIO(text))
-    if reader.fieldnames is None:
-        raise RakutenCsvError("CSV is missing a header row")
+    try:
+        reader = csv.DictReader(io.StringIO(text))
+        if reader.fieldnames is None:
+            raise RakutenCsvError("CSV is missing a header row")
 
-    headers = [_normalize_header(name) for name in reader.fieldnames]
-    reader.fieldnames = headers
-    missing = [name for name in REQUIRED_HEADERS if name not in headers]
-    if missing:
-        raise RakutenCsvError(f"CSV is missing required column: {missing[0]}")
+        headers = [_normalize_header(name) for name in reader.fieldnames]
+        reader.fieldnames = headers
+        missing = [name for name in REQUIRED_HEADERS if name not in headers]
+        if missing:
+            raise RakutenCsvError(f"CSV is missing required column: {missing[0]}")
 
-    trades: list[RakutenCsvTrade] = []
-    skipped = 0
-    row_number = 1
-    saw_data = False
-    for raw in reader:
-        row_number += 1
-        if _row_is_empty(raw):
-            continue
-        saw_data = True
-        mapped = _map_row(raw, row_number=row_number, author=operator)
-        if mapped is None:
-            skipped += 1
-            continue
-        trades.append(mapped)
+        trades: list[RakutenCsvTrade] = []
+        skipped = 0
+        row_number = 1
+        saw_data = False
+        for raw in reader:
+            row_number += 1
+            if _row_is_empty(raw):
+                continue
+            saw_data = True
+            mapped = _map_row(raw, row_number=row_number, author=operator)
+            if mapped is None:
+                skipped += 1
+                continue
+            trades.append(mapped)
+    except csv.Error as exc:
+        raise RakutenCsvError("CSV could not be parsed") from exc
 
     if not saw_data:
         raise RakutenCsvError("CSV has no data rows")
@@ -122,7 +125,7 @@ def parse_rakuten_realized_pnl_csv_bytes(
 
 def is_csv_import_command_id(command_id: str) -> bool:
     """True when ``command_id`` belongs to a Rakuten CSV import."""
-    return command_id.startswith(CSV_IMPORT_ID_PREFIX)
+    return command_id.casefold().startswith(CSV_IMPORT_ID_PREFIX)
 
 
 def _normalize_header(name: str | None) -> str:
@@ -132,13 +135,15 @@ def _normalize_header(name: str | None) -> str:
 
 
 def _row_is_empty(raw: dict[str, str | None]) -> bool:
-    return all(not (value or "").strip() for value in raw.values())
+    return all(not _cell(raw, key) for key in raw)
 
 
 def _cell(raw: dict[str, str | None], key: str) -> str:
     value = raw.get(key)
     if value is None:
         return ""
+    if not isinstance(value, str):
+        raise RakutenCsvError("CSV cells must be strings")
     return value.strip()
 
 

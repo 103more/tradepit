@@ -22,7 +22,7 @@ Issue #44 と、実装前に合意した製品判断に従う。
 
 - 入口: `POST /v1/settlement/rakuten-csv`
 - 本体: CSV バイト列。`Content-Type` は `text/csv` または `application/octet-stream`。JSON ではない
-- 上限: 1 MiB。超えたら `400` `invalid_rakuten_csv`
+- `Content-Length` 必須。上限 1 MiB。超えたら `400` `invalid_rakuten_csv`
 - 文字コード: **UTF-8（BOM 付き可）** を先に試し、失敗したら **CP932**
 - 必須ヘッダ（添付サンプルの実列）:
   - `約定日`

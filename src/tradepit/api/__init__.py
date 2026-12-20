@@ -309,7 +309,9 @@ class TradePitAPIHandler(BaseHTTPRequestHandler):
         return json.loads(raw.decode("utf-8"))
 
     def _read_raw_body(self, *, max_bytes: int) -> bytes:
-        raw_length = self.headers.get("Content-Length", "0")
+        if "Content-Length" not in self.headers:
+            raise RakutenCsvError("Content-Length is required")
+        raw_length = self.headers.get("Content-Length", "")
         try:
             length = int(raw_length)
         except ValueError as exc:
