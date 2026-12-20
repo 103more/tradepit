@@ -61,6 +61,10 @@ services:
     environment:
       TRADEPIT_SERVICE: obs
       TRADEPIT_API_URL: http://tradepit-api:8080
+      # Host OBS is reached via the Docker host gateway, not container loopback.
+      TRADEPIT_OBS_WS_URL: ${TRADEPIT_OBS_WS_URL:-ws://host.docker.internal:4455}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       tradepit-api:
         condition: service_healthy

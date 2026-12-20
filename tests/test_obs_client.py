@@ -7,6 +7,7 @@ from tradepit.integrations.obs.client import (
     ObsClientError,
     apply_obs_command,
     parse_obs_ws_url,
+    resolve_obs_ws_url,
 )
 
 
@@ -36,11 +37,48 @@ class FakeObsClient:
 def test_parse_obs_ws_url() -> None:
     assert parse_obs_ws_url("ws://127.0.0.1:4455") == ("127.0.0.1", 4455)
     assert parse_obs_ws_url("ws://localhost") == ("localhost", 4455)
+    assert parse_obs_ws_url("ws://host.docker.internal:4455") == (
+        "host.docker.internal",
+        4455,
+    )
 
 
 def test_parse_obs_ws_url_rejects_http() -> None:
     with pytest.raises(ObsClientError, match="scheme"):
         parse_obs_ws_url("http://127.0.0.1:4455")
+
+
+def test_resolve_obs_ws_url_rewrites_loopback_in_container() -> None:
+    assert (
+        resolve_obs_ws_url("ws://127.0.0.1:4455", in_container=True)
+        == "ws://host.docker.internal:4455"
+    )
+    assert (
+        resolve_obs_ws_url("ws://localhost:4455", in_container=True)
+        == "ws://host.docker.internal:4455"
+    )
+    assert (
+        resolve_obs_ws_url("wss://127.0.0.1:4455", in_container=True)
+        == "wss://host.docker.internal:4455"
+    )
+
+
+def test_resolve_obs_ws_url_keeps_loopback_on_host() -> None:
+    assert (
+        resolve_obs_ws_url("ws://127.0.0.1:4455", in_container=False)
+        == "ws://127.0.0.1:4455"
+    )
+
+
+def test_resolve_obs_ws_url_keeps_custom_host_in_container() -> None:
+    assert (
+        resolve_obs_ws_url("ws://obs.example:4455", in_container=True)
+        == "ws://obs.example:4455"
+    )
+    assert (
+        resolve_obs_ws_url("ws://host.docker.internal:4455", in_container=True)
+        == "ws://host.docker.internal:4455"
+    )
 
 
 def test_apply_text_set() -> None:

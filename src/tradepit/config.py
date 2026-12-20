@@ -84,7 +84,7 @@ def load_settings() -> Settings:
         license_key=_env("TRADEPIT_LICENSE_KEY"),
         license_public_key_path=_env("TRADEPIT_LICENSE_PUBLIC_KEY_PATH"),
         license_refresh_sec=float(_env("TRADEPIT_LICENSE_REFRESH_SEC", "21600")),
-        obs_ws_url=_env("TRADEPIT_OBS_WS_URL", "ws://127.0.0.1:4455"),
+        obs_ws_url=_env("TRADEPIT_OBS_WS_URL") or "ws://127.0.0.1:4455",
         obs_ws_password=_env("TRADEPIT_OBS_WS_PASSWORD"),
         obs_scene=_env("TRADEPIT_OBS_SCENE"),
         obs_disclaimer_source=_env("TRADEPIT_OBS_DISCLAIMER_SOURCE", "Disclaimer"),

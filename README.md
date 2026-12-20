@@ -51,7 +51,7 @@ docker-compose.yml
 | `TRADEPIT_LICENSE_KEY` | 月次ライセンス（Discord 未設定時のフォールバック） |
 | `TRADEPIT_LICENSE_PUBLIC_KEY_PATH` | 公開鍵 PEM（空なら `content/license_public_key.pem`） |
 | `TRADEPIT_LICENSE_REFRESH_SEC` | Discord ② 再取得間隔（秒、既定 21600） |
-| `TRADEPIT_OBS_WS_URL` | OBS WebSocket URL |
+| `TRADEPIT_OBS_WS_URL` | OBS WebSocket URL（ローカル既定 `ws://127.0.0.1:4455`。`docker compose` では未設定時 `ws://host.docker.internal:4455`） |
 | `TRADEPIT_OBS_WS_PASSWORD` | OBS WebSocket パスワード |
 | `TRADEPIT_OBS_SCENE` | ソース表示切替に使うシーン名（空なら現在のプログラムシーン） |
 | `TRADEPIT_OBS_DISCLAIMER_SOURCE` | ディスクレーマー用 OBS ソース名 |
@@ -127,9 +127,10 @@ curl -X POST http://127.0.0.1:8080/v1/settlement/commands/parse \
 
 ### OBS 連携
 
-1. OBS Studio で WebSocket サーバーを有効化
+1. OBS Studio で WebSocket サーバーを有効化（既定ポート `4455`）
 2. シーンにテキストソース（既定名 `Disclaimer`）を配置
-3. `.env` に接続情報を設定
+3. `.env` に接続情報を設定。認証を有効にしている場合は `TRADEPIT_OBS_WS_PASSWORD` を OBS のパスワードと一致させる
+4. `docker compose` で動かす場合、コンテナはホストの OBS へ `host.docker.internal` 経由で接続する。Linux では compose が `extra_hosts: host-gateway` を付与する。OBS を止めたまま `uv run tradepit obs` すると接続エラーになる
 
 ```bash
 cp .env.example .env

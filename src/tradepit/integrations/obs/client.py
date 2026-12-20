@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Protocol
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlunparse
 
 from tradepit.core.obs_command import ObsCommand
+
+_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+DOCKER_HOST_GATEWAY = "host.docker.internal"
 
 
 class ObsClientError(RuntimeError):
@@ -31,6 +35,32 @@ def parse_obs_ws_url(url: str) -> tuple[str, int]:
     host = parsed.hostname or "127.0.0.1"
     port = parsed.port or 4455
     return host, port
+
+
+def running_in_container() -> bool:
+    """Return True when the process is inside Docker or Podman."""
+    return Path("/.dockerenv").exists() or Path("/run/.containerenv").exists()
+
+
+def resolve_obs_ws_url(url: str, *, in_container: bool | None = None) -> str:
+    """Point loopback OBS URLs at the Docker host when running in a container.
+
+    Host OBS Studio is not reachable at 127.0.0.1 from inside the container.
+    Custom non-loopback URLs are left unchanged.
+    """
+    parsed = urlparse(url)
+    if parsed.scheme not in {"ws", "wss"}:
+        raise ObsClientError(f"unsupported OBS WebSocket URL scheme: {url!r}")
+    host = parsed.hostname or "127.0.0.1"
+    port = parsed.port or 4455
+    use_container = running_in_container() if in_container is None else in_container
+    if use_container and host.lower() in _LOOPBACK_HOSTS:
+        host = DOCKER_HOST_GATEWAY
+    if ":" in host and not host.startswith("["):
+        netloc = f"[{host}]:{port}"
+    else:
+        netloc = f"{host}:{port}"
+    return urlunparse((parsed.scheme, netloc, parsed.path, "", parsed.query, ""))
 
 
 class ObsRequestClient(Protocol):
