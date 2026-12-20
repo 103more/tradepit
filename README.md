@@ -79,6 +79,7 @@ Discord トークン、OBS パスワード、`TRADEPIT_LICENSE_KEY` はリポジ
 - [`schemas/license_token.schema.json`](schemas/license_token.schema.json) — 月次ライセンス claims
 - [`schemas/settlement_command.schema.json`](schemas/settlement_command.schema.json) — 決済コマンド `settlement.command`
 - [`schemas/settlement_snapshot.schema.json`](schemas/settlement_snapshot.schema.json) — `GET /v1/settlement/snapshot`（`session_date` + 当日集計）
+- [`schemas/rakuten_csv_import.schema.json`](schemas/rakuten_csv_import.schema.json) — `POST /v1/settlement/rakuten-csv` の成功応答
 
 ## ローカル起動
 
@@ -122,6 +123,10 @@ curl http://127.0.0.1:8080/v1/overlay/
 curl -X POST http://127.0.0.1:8080/v1/settlement/commands/parse \
   -H "Content-Type: application/json" \
   -d "{\"text\":\"!buy 7203 1000\",\"author\":\"demo\"}"
+# 楽天実現損益 CSV（TRADEPIT_OPERATOR_DISPLAY_NAME 必須。詳細は docs/specs/rakuten-realized-pnl-csv.md）
+curl -X POST http://127.0.0.1:8080/v1/settlement/rakuten-csv \
+  -H "Content-Type: text/csv" \
+  --data-binary @tests/fixtures/rakuten_realized_pnl_sample.csv
 ```
 
 `occasion` は `stream_start` / `stream_end` / `lunch_break` です。

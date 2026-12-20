@@ -15,6 +15,7 @@ from tradepit.api.heatmap_state import (
     SettlementSessionSyncError,
     apply_settlement_command,
     init_heatmap_aggregator,
+    replace_csv_import_commands,
     reset_heatmap_aggregator_for_tests,
     visible_session_snapshot,
 )
@@ -48,6 +49,13 @@ from tradepit.core.heatmap_aggregation import HeatmapAggregationError
 from tradepit.core.http_error import http_error
 from tradepit.core.license import LicenseStatus, evaluate_license
 from tradepit.core.obs_command import ObsCommand, ObsCommandError, obs_command_from_dict
+from tradepit.core.own_pnl import operator_author_matches
+from tradepit.core.rakuten_realized_pnl_csv import (
+    MAX_CSV_BYTES,
+    RakutenCsvError,
+    is_csv_import_command_id,
+    parse_rakuten_realized_pnl_csv_bytes,
+)
 from tradepit.core.settlement_command import (
     SettlementCommand,
     SettlementCommandError,
@@ -290,12 +298,29 @@ class TradePitAPIHandler(BaseHTTPRequestHandler):
         if path == "/v1/settlement/commands/parse":
             self._handle_post_settlement_command_parse()
             return
+        if path == "/v1/settlement/rakuten-csv":
+            self._handle_post_rakuten_csv()
+            return
         self._send_json(404, http_error("not_found"))
 
     def _read_json_body(self) -> Any:
         length = int(self.headers.get("Content-Length", "0"))
         raw = self.rfile.read(length) if length > 0 else b"{}"
         return json.loads(raw.decode("utf-8"))
+
+    def _read_raw_body(self, *, max_bytes: int) -> bytes:
+        if "Content-Length" not in self.headers:
+            raise RakutenCsvError("Content-Length is required")
+        raw_length = self.headers.get("Content-Length", "")
+        try:
+            length = int(raw_length)
+        except ValueError as exc:
+            raise RakutenCsvError("Content-Length must be an integer") from exc
+        if length < 0:
+            raise RakutenCsvError("Content-Length must be an integer")
+        if length > max_bytes:
+            raise RakutenCsvError("CSV exceeds the 1 MiB upload limit")
+        return self.rfile.read(length) if length > 0 else b""
 
     def _handle_post_chat_event(self) -> None:
         try:
@@ -502,6 +527,15 @@ class TradePitAPIHandler(BaseHTTPRequestHandler):
             return
 
         settings = _get_settings()
+        if is_csv_import_command_id(command.id):
+            self._send_json(
+                400,
+                http_error(
+                    "invalid_settlement_command",
+                    "csv-rakuten command ids are reserved for CSV import",
+                ),
+            )
+            return
         limit_error = settlement_pnl_limit_error(command, settings)
         if limit_error is not None:
             self._send_json(400, limit_error)
@@ -536,6 +570,54 @@ class TradePitAPIHandler(BaseHTTPRequestHandler):
             {
                 "command": command.to_dict(),
                 "stored": stored,
+                "snapshot": snapshot,
+            },
+        )
+
+    def _handle_post_rakuten_csv(self) -> None:
+        settings = _get_settings()
+        operator = settings.operator_display_name.strip()
+        if not operator_author_matches(operator, settings.operator_display_name):
+            self._send_json(
+                403,
+                http_error(
+                    "trade_share_restricted",
+                    "TRADEPIT_OPERATOR_DISPLAY_NAME is required for CSV import",
+                ),
+            )
+            return
+        try:
+            raw = self._read_raw_body(max_bytes=MAX_CSV_BYTES)
+            parsed = parse_rakuten_realized_pnl_csv_bytes(raw, author=operator)
+        except RakutenCsvError as exc:
+            self._send_json(400, http_error("invalid_rakuten_csv", str(exc)))
+            return
+
+        items: list[tuple[str, SettlementCommand]] = []
+        for trade in parsed.trades:
+            limit_error = settlement_pnl_limit_error(trade.command, settings)
+            if limit_error is not None:
+                self._send_json(400, limit_error)
+                return
+            items.append((trade.session_date, trade.command))
+
+        store = get_settlement_store()
+        try:
+            replace_csv_import_commands(items, store)
+            session_date, snapshot = _visible_snapshot()
+        except SettlementSessionSyncError, RuntimeError:
+            self._send_json(503, http_error("settlement_unavailable"))
+            return
+        except SettlementStoreError as exc:
+            self._send_json(500, http_error("settlement_store_error", str(exc)))
+            return
+
+        self._send_json(
+            200,
+            {
+                "imported_count": len(items),
+                "skipped_count": parsed.skipped_count,
+                "session_date": session_date,
                 "snapshot": snapshot,
             },
         )
@@ -589,6 +671,15 @@ class TradePitAPIHandler(BaseHTTPRequestHandler):
             return
 
         settings = _get_settings()
+        if is_csv_import_command_id(command.id):
+            self._send_json(
+                400,
+                http_error(
+                    "invalid_settlement_command",
+                    "csv-rakuten command ids are reserved for CSV import",
+                ),
+            )
+            return
         limit_error = settlement_pnl_limit_error(command, settings)
         if limit_error is not None:
             self._send_json(400, limit_error)
