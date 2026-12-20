@@ -256,6 +256,9 @@ class TradePitAPIHandler(BaseHTTPRequestHandler):
         if path == "/v1/settlement/snapshot":
             self._handle_get_settlement_snapshot()
             return
+        if path in {"/", "/index.html"}:
+            self._handle_overlay_static("/v1/overlay/")
+            return
         if path == "/v1/overlay" or path.startswith("/v1/overlay/"):
             self._handle_overlay_static(path)
             return
@@ -468,12 +471,21 @@ class TradePitAPIHandler(BaseHTTPRequestHandler):
         root = resolve_overlay_root()
         file_path = resolve_overlay_file(root, target)
         if file_path is None:
+            logger.warning(
+                "overlay missing status=404 path=%s root_exists=%s error=not_found",
+                path,
+                root.is_dir(),
+            )
             self._send_json(404, http_error("not_found"))
             return
         try:
             body = file_path.read_bytes()
         except OSError as exc:
-            logger.warning("overlay read failed path=%s err=%s", file_path, exc)
+            logger.warning(
+                "overlay read failed status=500 path=%s error=%s",
+                path,
+                type(exc).__name__,
+            )
             self._send_json(500, http_error("overlay_unavailable"))
             return
         self._send_bytes(200, body, content_type_for(file_path))
@@ -671,6 +683,13 @@ def run() -> None:
     )
     store = init_settlement_store(settings)
     init_heatmap_aggregator(store)
+    overlay_root = resolve_overlay_root()
+    logger.info(
+        "overlay root=%s exists=%s index=%s",
+        overlay_root,
+        overlay_root.is_dir(),
+        (overlay_root / "index.html").is_file(),
+    )
     server = ThreadingHTTPServer((settings.host, settings.port), TradePitAPIHandler)
     logger.info(
         "listening on %s:%s (env=%s, chat_source=%s)",

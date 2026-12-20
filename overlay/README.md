@@ -14,7 +14,7 @@
 
 1. API を起動: `uv run tradepit api`
 2. OBS で **ブラウザ** ソースを追加
-3. URL: `http://127.0.0.1:8080/v1/overlay/`（ホスト・ポートは `TRADEPIT_HOST` / `TRADEPIT_PORT` に合わせる）
+3. URL: `http://127.0.0.1:8080/` または `http://127.0.0.1:8080/v1/overlay/`（ホスト・ポートは `TRADEPIT_HOST` / `TRADEPIT_PORT` に合わせる）
 4. 幅 **1920**、高さ **1080**
 5. 「カスタム CSS」は不要（ページ側で `background: transparent`）
 6. 「シャッター無しでリフレッシュ」は任意（ページ自身がポーリングするため必須ではない）
@@ -67,8 +67,9 @@ JSON 契約で送る場合は `POST /v1/settlement/commands` も使えます。
 
 ```bash
 uv run tradepit api
+curl -s http://127.0.0.1:8080/ | head
 curl -s http://127.0.0.1:8080/v1/overlay/ | head
 curl -s http://127.0.0.1:8080/v1/settlement/snapshot
 ```
 
-ブラウザで `http://127.0.0.1:8080/v1/overlay/` を開き、右パネル・ティッカー・ツリーマップが表示されることを確認します。
+ブラウザで `http://127.0.0.1:8080/` または `http://127.0.0.1:8080/v1/overlay/` を開き、右パネル・ティッカー・ツリーマップが表示されることを確認します。

@@ -117,6 +117,7 @@ curl -X POST http://127.0.0.1:8080/v1/obs/commands/ack \
 curl http://127.0.0.1:8080/v1/settlement/snapshot
 # 応答は session_date（TRADEPIT_SETTLEMENT_SESSION_TZ の暦日）と snapshot。日付が変わると snapshot は新しいセッション分だけになる。
 # ライセンス制限時は TRADEPIT_OPERATOR_DISPLAY_NAME と一致する本人分だけの集計になる。
+curl http://127.0.0.1:8080/
 curl http://127.0.0.1:8080/v1/overlay/
 curl -X POST http://127.0.0.1:8080/v1/settlement/commands/parse \
   -H "Content-Type: application/json" \
@@ -124,6 +125,8 @@ curl -X POST http://127.0.0.1:8080/v1/settlement/commands/parse \
 ```
 
 `occasion` は `stream_start` / `stream_end` / `lunch_break` です。
+
+ブラウザで `http://127.0.0.1:8080/` または `http://127.0.0.1:8080/v1/overlay/` を開くとヒートマップが返ります。Docker イメージは `overlay/` を同梱します。ヒートマップが出ないときは `tradepit-api` のログで `overlay root=` と `overlay missing`（status / path / error）を確認してください。トークンやパスワードはログに出ません。
 
 ### OBS 連携
 
