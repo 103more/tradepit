@@ -12,6 +12,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from tradepit.core.rakuten_realized_pnl_csv import CSV_IMPORT_ID_PREFIX
 from tradepit.core.settlement_command import (
     SettlementCommand,
     settlement_command_from_dict,
@@ -57,6 +58,13 @@ class SettlementLogStore(ABC):
     @abstractmethod
     def append(self, command: SettlementCommand) -> bool:
         """Persist one command. Returns False when ``command.id`` was already stored."""
+
+    def replace_csv_import_commands(
+        self,
+        items: list[tuple[str, SettlementCommand]],
+    ) -> None:
+        """Replace CSV-import rows with ``items`` of ``(session_date, command)``."""
+        raise SettlementStoreError("this store cannot replace CSV import commands")
 
     @abstractmethod
     def list_records(self) -> list[dict[str, Any]]:
@@ -215,6 +223,40 @@ class SqliteSettlementLogStore(SettlementLogStore):
             except sqlite3.IntegrityError:
                 return False
             return cursor.rowcount == 1
+
+    def replace_csv_import_commands(
+        self,
+        items: list[tuple[str, SettlementCommand]],
+    ) -> None:
+        """Delete previous CSV-import rows and insert ``items`` in one transaction."""
+        prepared: list[tuple[str, str, str]] = []
+        for session_date, command in items:
+            target = parse_session_date(session_date)
+            payload = json.dumps(
+                command.to_dict(),
+                ensure_ascii=False,
+                separators=(",", ":"),
+            )
+            prepared.append((target, command.id, payload))
+        prefix = f"{CSV_IMPORT_ID_PREFIX}%"
+        with self._lock:
+            try:
+                with self._conn:
+                    self._conn.execute(
+                        "DELETE FROM settlement_log WHERE command_id LIKE ?",
+                        (prefix,),
+                    )
+                    self._conn.executemany(
+                        """
+                        INSERT INTO settlement_log (session_date, command_id, payload)
+                        VALUES (?, ?, ?)
+                        """,
+                        prepared,
+                    )
+            except sqlite3.Error as exc:
+                raise SettlementStoreError(
+                    "failed to replace CSV import commands"
+                ) from exc
 
     def list_records(self) -> list[dict[str, Any]]:
         return self.list_records_for(self._session_date)

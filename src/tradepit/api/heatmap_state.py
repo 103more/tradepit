@@ -180,6 +180,27 @@ def visible_session_snapshot(
         return store.session_date, aggregator.snapshot().to_dict()
 
 
+def replace_csv_import_commands(
+    items: list[tuple[str, SettlementCommand]],
+    store: SettlementLogStore,
+) -> None:
+    """Replace CSV-import rows and rebuild the active-session aggregator."""
+    with _aggregator_lock:
+        _sync_session_unlocked(store)
+        store.replace_csv_import_commands(items)
+        try:
+            _rebuild_aggregator_unlocked(store)
+        except SESSION_SYNC_ERRORS as exc:
+            logger.warning(
+                "heatmap rebuild after CSV import failed session_date=%s error=%s",
+                store.session_date,
+                type(exc).__name__,
+            )
+            raise SettlementSessionSyncError(
+                "settlement session replay failed"
+            ) from exc
+
+
 def apply_settlement_command(
     command: SettlementCommand,
     store: SettlementLogStore,
