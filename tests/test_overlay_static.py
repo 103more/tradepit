@@ -65,6 +65,27 @@ def test_api_serves_overlay_index(overlay_server: str) -> None:
     assert content_type and "text/html" in content_type
 
 
+def test_api_root_serves_heatmap_html(overlay_server: str) -> None:
+    """Issue #41: browser/curl to / must receive the heatmap page."""
+    import urllib.request
+
+    request = urllib.request.Request(
+        f"{overlay_server}/",
+        headers={
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "User-Agent": "Mozilla/5.0",
+        },
+    )
+    with urllib.request.urlopen(request, timeout=5) as response:
+        status = response.status
+        body = response.read()
+        content_type = response.headers.get("Content-Type")
+    assert status == 200
+    assert b"treemap-svg" in body
+    assert b'<base href="/v1/overlay/"' in body
+    assert content_type and "text/html" in content_type
+
+
 def test_api_serves_overlay_js(overlay_server: str) -> None:
     status, body, content_type = _get(f"{overlay_server}/v1/overlay/app.js")
     assert status == 200
@@ -101,8 +122,16 @@ def test_overlay_index_links_styles_and_script() -> None:
     index = (resolve_overlay_root() / "index.html").read_text(encoding="utf-8")
     assert 'href="styles.css"' in index
     assert 'src="app.js"' in index
+    assert '<base href="/v1/overlay/"' in index
     css = (resolve_overlay_root() / "styles.css").read_text(encoding="utf-8")
     assert "1920" in css
+
+
+def test_dockerfile_copies_overlay_into_image() -> None:
+    dockerfile = (resolve_overlay_root().parent / "services" / "Dockerfile").read_text(
+        encoding="utf-8"
+    )
+    assert "COPY --chown=tradepit:tradepit overlay ./overlay" in dockerfile
 
 
 def test_overlay_demo_controls_post_existing_parse_route() -> None:

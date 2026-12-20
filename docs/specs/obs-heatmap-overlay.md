@@ -9,7 +9,8 @@ Gemini サンプル相当の **単一 HTML + Vanilla JS** オーバーレイを�
 ## スコープ
 
 - `overlay/` 静的ファイル（CDN なし）
-- `GET /v1/overlay/*` による API からの配信（stdlib HTTP）
+- `GET /` および `GET /v1/overlay/*` による API からの配信（stdlib HTTP）
+- Docker イメージは `overlay/` を `/app/overlay` に同梱する
 - 起動時および **定期** の `GET /v1/settlement/snapshot` 読み込み（同一オリジン相対 URL）
 - 制限モード（H15）では同じポーリングのまま、API が返す本人分だけのスナップショットを描画する。表示合計はアクティブセッションの `snapshot`（H12: [`settlement-session.md`](settlement-session.md)）
 - 右サイドランキング・下部ティッカー・左ツリーマップ
@@ -21,7 +22,7 @@ Gemini サンプル相当の **単一 HTML + Vanilla JS** オーバーレイを�
 
 ## 受け入れ基準
 
-1. `http://127.0.0.1:8080/v1/overlay/` が 200 で `index.html` を返す
+1. `http://127.0.0.1:8080/` と `http://127.0.0.1:8080/v1/overlay/` が 200 で `index.html` を返す
 2. ページが 1920×1080・透過背景で、仕様どおり 3 領域に分割される
 3. スナップショット JSON（`snapshot` ラッパー）からツリーマップ・ランキング・ティッカーを描画
 4. API オフライン時（初回のみ）はデモデータで落ちずプレビューできる
@@ -32,6 +33,7 @@ Gemini サンプル相当の **単一 HTML + Vanilla JS** オーバーレイを�
 
 ```bash
 uv run tradepit api
+curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8080/
 curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8080/v1/overlay/
 curl -s http://127.0.0.1:8080/v1/settlement/snapshot | head
 # 任意: 間隔 5 秒
