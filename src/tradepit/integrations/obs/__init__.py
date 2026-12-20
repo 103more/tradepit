@@ -16,6 +16,7 @@ from tradepit.integrations.obs.client import (
     apply_obs_command,
     connect_obs_client,
     parse_obs_ws_url,
+    resolve_obs_ws_url,
 )
 from tradepit.logging_config import configure_logging
 
@@ -53,7 +54,8 @@ def run() -> None:
     """Poll API for OBS commands and apply them over OBS WebSocket."""
     settings = load_settings()
     configure_logging(settings.log_level)
-    host, port = parse_obs_ws_url(settings.obs_ws_url)
+    obs_ws_url = resolve_obs_ws_url(settings.obs_ws_url)
+    host, port = parse_obs_ws_url(obs_ws_url)
     config = ObsConnectionConfig(
         host=host,
         port=port,
